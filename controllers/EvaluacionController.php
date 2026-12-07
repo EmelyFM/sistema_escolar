@@ -40,17 +40,32 @@ final class EvaluacionController extends Controller
         $this->requireMethod('GET');
         $this->requireRole(['ADMIN', 'DOCENTE']);
 
-        $idCiclo = isset($_GET['id_ciclo']) && Validator::isPositiveInt($_GET['id_ciclo'])
-            ? (int) $_GET['id_ciclo']
-            : null;
+        $cicloActivo = $this->cicloModel->getActivo();
+        $idCicloActivo = $cicloActivo ? (int) $cicloActivo['id_ciclo'] : null;
 
-        if (Auth::isDocente() && $idCiclo === null) {
-            $cicloActivo = $this->cicloModel->getActivo();
-            $idCiclo = $cicloActivo ? (int) $cicloActivo['id_ciclo'] : -1;
+        if ($idCicloActivo !== null) {
+            $this->model->ensurePeriodosCiclo($idCicloActivo);
+        }
+
+        $soloCicloActivo = isset($_GET['solo_ciclo_activo']) && $_GET['solo_ciclo_activo'] === '1';
+
+        if ($soloCicloActivo) {
+            $idCiclo = $this->requireCicloActivoId();
+        } else {
+            $idCiclo = isset($_GET['id_ciclo']) && Validator::isPositiveInt($_GET['id_ciclo'])
+                ? (int) $_GET['id_ciclo']
+                : null;
+
+            if (Auth::isDocente() && $idCiclo === null) {
+                $idCiclo = $idCicloActivo ?? -1;
+            }
         }
 
         $items = $this->model->getPeriodos($idCiclo);
-        $this->jsonSuccess('Períodos obtenidos correctamente.', ['items' => $items]);
+        $this->jsonSuccess('Períodos obtenidos correctamente.', [
+            'items'        => $items,
+            'ciclo_activo' => $cicloActivo,
+        ]);
     }
 
     public function storePeriodo(): void
@@ -60,7 +75,8 @@ final class EvaluacionController extends Controller
         $this->verifyCsrf();
 
         $payload = $this->getPayload();
-        $idCiclo = (int) ($payload['id_ciclo'] ?? 0);
+        // El ciclo no se elige: los períodos nuevos pertenecen al ciclo escolar activo
+        $idCiclo = $this->requireCicloActivoId();
         $numeroRaw = $payload['numero_periodo'] ?? '';
         $nombre = Validator::cleanString($payload['nombre'] ?? '');
         $fechaInicio = trim((string) ($payload['fecha_inicio'] ?? ''));
@@ -97,33 +113,33 @@ final class EvaluacionController extends Controller
 
         $payload = $this->getPayload();
         $id = (int) ($payload['id_periodo'] ?? 0);
-        $numeroRaw = $payload['numero_periodo'] ?? '';
-        $nombre = Validator::cleanString($payload['nombre'] ?? '');
         $fechaInicio = trim((string) ($payload['fecha_inicio'] ?? ''));
         $fechaFin = trim((string) ($payload['fecha_fin'] ?? ''));
         $activo = isset($payload['activo']) ? (int) (bool) $payload['activo'] : 1;
 
+        $idCicloActivo = $this->requireCicloActivoId();
         $actual = $id > 0 ? $this->model->findPeriodoById($id) : null;
         if (!$actual) {
             $this->jsonError('El período de evaluación especificado no existe.', 404);
         }
-        if (!Validator::isOnlyDigitsInRange($numeroRaw, 1, 6)) {
-            $this->jsonError('El número de período debe ser un número entero entre 1 y 6.', 422);
+        if ((int) $actual['id_ciclo'] !== $idCicloActivo) {
+            $this->jsonError('Solo se pueden modificar las fechas y estado de los períodos del ciclo escolar activo.', 422);
         }
-        $numero = (int) $numeroRaw;
 
-        if (!Validator::isValidDescriptiveText($nombre, 3, 60)) {
-            $this->jsonError('El nombre del período debe contener letras (ej. Trimestre 1) y entre 3 y 60 caracteres.', 422);
-        }
-        if (!Validator::isValidDate($fechaInicio) || !Validator::isValidDate($fechaFin) || $fechaFin < $fechaInicio) {
-            $this->jsonError('Verifica que las fechas del período sean válidas y coherentes.', 422);
-        }
-        if ($this->model->existsNumeroPeriodo((int) $actual['id_ciclo'], $numero, $id)) {
-            $this->jsonError('Ya existe otro período con ese número en el mismo ciclo.', 409);
+        // El número y nombre del período se mantienen fijos en cada ciclo
+        $numero = (int) $actual['numero_periodo'];
+        $nombre = (string) $actual['nombre'];
+
+        if (!Validator::isValidDate($fechaInicio)
+            || !Validator::isValidDate($fechaFin)
+            || $fechaInicio < '2000-01-01'
+            || $fechaFin < $fechaInicio
+        ) {
+            $this->jsonError('Ingresa una fecha de inicio y una fecha de fin válidas y coherentes.', 422);
         }
 
         $this->model->updatePeriodo($id, $numero, $nombre, $fechaInicio, $fechaFin, $activo);
-        $this->jsonSuccess('Período de evaluación actualizado correctamente.');
+        $this->jsonSuccess('Fechas y estado del período actualizados correctamente.');
     }
 
     public function deletePeriodo(): void

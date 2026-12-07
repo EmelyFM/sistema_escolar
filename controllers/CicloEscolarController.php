@@ -12,10 +12,12 @@ if (!defined('APP_ACCESS')) {
 final class CicloEscolarController extends Controller
 {
     private CicloEscolarModel $model;
+    private EvaluacionModel $evaluacionModel;
 
     public function __construct()
     {
         $this->model = new CicloEscolarModel();
+        $this->evaluacionModel = new EvaluacionModel();
     }
 
     public function index(): void
@@ -66,6 +68,9 @@ final class CicloEscolarController extends Controller
         }
 
         $id = $this->model->create($nombre, $fechaInicio, $fechaFin, $activo);
+        if ($activo === 1) {
+            $this->evaluacionModel->ensurePeriodosCiclo($id);
+        }
         $this->jsonSuccess('Ciclo escolar registrado correctamente.', ['id_ciclo' => $id], 201);
     }
 
@@ -102,6 +107,9 @@ final class CicloEscolarController extends Controller
         }
 
         $this->model->update($id, $nombre, $fechaInicio, $fechaFin, $activo);
+        if ($activo === 1) {
+            $this->evaluacionModel->ensurePeriodosCiclo($id);
+        }
         $this->jsonSuccess('Ciclo escolar actualizado correctamente.');
     }
 
@@ -120,6 +128,7 @@ final class CicloEscolarController extends Controller
         }
 
         $this->model->activar($id);
+        $this->evaluacionModel->ensurePeriodosCiclo($id);
         $this->jsonSuccess('Ciclo escolar activado correctamente.', ['ciclo' => $this->model->findById($id)]);
     }
 

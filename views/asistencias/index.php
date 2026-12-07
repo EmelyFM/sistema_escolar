@@ -191,7 +191,8 @@ $baseUrl = Validator::escape(BASE_URL);
                 </p>
                 <div class="mb-3">
                     <label for="importCiclo" class="form-label fw-semibold">Ciclo Escolar</label>
-                    <select class="form-select" id="importCiclo" name="id_ciclo" required></select>
+                    <select class="form-select" id="importCiclo" name="id_ciclo" required disabled></select>
+                    <div class="form-text"><i class="bi bi-lock-fill me-1"></i>Los registros se importan al ciclo escolar activo.</div>
                 </div>
                 <div class="mb-3">
                     <label for="importArchivo" class="form-label fw-semibold">Archivo Excel (.xlsx / .xls)</label>

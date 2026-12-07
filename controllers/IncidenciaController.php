@@ -75,9 +75,8 @@ final class IncidenciaController extends Controller
      *
      * @return array<int, array{tipo_participante: string, id_alumno: ?int, id_docente: ?int, rol_participacion: string}>
      */
-    private function validateAndBuildPayload(array $payload): array
+    private function validateAndBuildPayload(array $payload, int $idCiclo): array
     {
-        $idCiclo = (int) ($payload['id_ciclo'] ?? 0);
         $modalidad = strtoupper(trim((string) ($payload['modalidad'] ?? '')));
         $fecha = trim((string) ($payload['fecha'] ?? ''));
         $descripcion = Validator::cleanString($payload['descripcion'] ?? '');
@@ -181,7 +180,8 @@ final class IncidenciaController extends Controller
         $this->requireRole('ADMIN');
         $this->verifyCsrf();
 
-        $validated = $this->validateAndBuildPayload($this->getPayload());
+        // Las incidencias nuevas siempre se registran en el ciclo escolar activo
+        $validated = $this->validateAndBuildPayload($this->getPayload(), $this->requireCicloActivoId());
         $id = $this->model->create($validated['data'], $validated['participantes']);
 
         $this->jsonSuccess('Incidencia escolar registrada correctamente.', ['id_incidencia' => $id], 201);
@@ -195,11 +195,13 @@ final class IncidenciaController extends Controller
 
         $payload = $this->getPayload();
         $id = (int) ($payload['id_incidencia'] ?? 0);
-        if ($id <= 0 || !$this->model->findById($id)) {
+        $actual = $id > 0 ? $this->model->findById($id) : null;
+        if (!$actual) {
             $this->jsonError('La incidencia especificada no existe.', 404);
         }
 
-        $validated = $this->validateAndBuildPayload($payload);
+        // Al editar se conserva el ciclo original de la incidencia (no editable)
+        $validated = $this->validateAndBuildPayload($payload, (int) $actual['id_ciclo']);
         $this->model->update($id, $validated['data'], $validated['participantes']);
 
         $this->jsonSuccess('Incidencia escolar actualizada correctamente.');

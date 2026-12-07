@@ -6,6 +6,7 @@ if (!defined('APP_ACCESS')) {
     exit('Acceso denegado');
 }
 
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -19,11 +20,15 @@ final class AlumnoController extends Controller
 {
     private AlumnoModel $model;
     private DocenteModel $docenteModel;
+    private GrupoModel $grupoModel;
+    private InscripcionModel $inscripcionModel;
 
     public function __construct()
     {
         $this->model = new AlumnoModel();
         $this->docenteModel = new DocenteModel();
+        $this->grupoModel = new GrupoModel();
+        $this->inscripcionModel = new InscripcionModel();
     }
 
     public function index(): void
@@ -99,7 +104,27 @@ final class AlumnoController extends Controller
             $this->jsonError('Ya existe un alumno registrado con esa CURP (RN-01).', 409);
         }
 
+        $idGrupo = (int) ($payload['id_grupo'] ?? 0);
+        $grupo = null;
+        $idCicloActivo = null;
+        if ($idGrupo > 0) {
+            $idCicloActivo = $this->requireCicloActivoId();
+            $grupo = $this->grupoModel->findById($idGrupo);
+            if (!$grupo || (int) $grupo['activo'] !== 1) {
+                $this->jsonError('Selecciona un grupo activo válido para la inscripción directa.', 422);
+            }
+        }
+
         $id = $this->model->create($curp, $nombre, $apellidoPaterno, $apellidoMaterno);
+        if ($grupo !== null && $idCicloActivo !== null) {
+            $this->inscripcionModel->create($id, (int) $grupo['id_grupo'], $idCicloActivo, date('Y-m-d'), 'ACTIVA');
+            $this->jsonSuccess(
+                "Alumno registrado e inscrito directamente en {$grupo['grado_nombre']} \"{$grupo['nombre']}\".",
+                ['id_alumno' => $id],
+                201
+            );
+        }
+
         $this->jsonSuccess('Alumno registrado correctamente.', ['id_alumno' => $id], 201);
     }
 
@@ -402,5 +427,187 @@ final class AlumnoController extends Controller
         $pdf->Cell(186, 5, $pdfText('DOCENTE TITULAR: ' . $docenteNombre), 0, 1, 'C');
 
         return $pdf;
+    }
+
+    /**
+     * Descarga la plantilla Excel para alta e inscripción masiva de alumnos al ciclo activo.
+     */
+    public function plantillaExcel(): void
+    {
+        $this->requireMethod('GET');
+        $this->requireRole('ADMIN');
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Plantilla_Alumnos');
+
+        $headers = ['CURP', 'NOMBRE', 'APELLIDO_PATERNO', 'APELLIDO_MATERNO', 'GRADO', 'GRUPO'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:F1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:F1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1B396A');
+
+        $sheet->fromArray([
+            'GALJ140315HDFRRL09',
+            'Juan Carlos',
+            'Garcia',
+            'Lopez',
+            '1',
+            'A',
+        ], null, 'A2');
+
+        foreach (range('A', 'F') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="plantilla_alumnos_ingreso.xlsx"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
+
+    /**
+     * Importa alumnos desde Excel reutilizando CURP existente sin duplicar e inscribiéndolos al ciclo activo.
+     */
+    public function importarExcel(): void
+    {
+        $this->requireMethod('POST');
+        $this->requireRole('ADMIN');
+        $this->verifyCsrf();
+
+        if (!isset($_FILES['archivo'])) {
+            $this->jsonError('Selecciona un archivo Excel (.xlsx o .xls) para importar.', 422);
+        }
+
+        $check = Validator::validateExcelUpload($_FILES['archivo']);
+        if (!$check['valid']) {
+            $this->jsonError((string) $check['error'], 422);
+        }
+
+        $idCiclo = $this->requireCicloActivoId();
+
+        $idGrupoDefault = isset($_POST['id_grupo_default']) && Validator::isPositiveInt($_POST['id_grupo_default'])
+            ? (int) $_POST['id_grupo_default']
+            : 0;
+        $grupoDefault = null;
+        if ($idGrupoDefault > 0) {
+            $grupoDefault = $this->grupoModel->findById($idGrupoDefault);
+            if (!$grupoDefault || (int) $grupoDefault['activo'] !== 1) {
+                $this->jsonError('El grupo predeterminado seleccionado no es válido o está inactivo.', 422);
+            }
+        }
+
+        $tmpPath = (string) $_FILES['archivo']['tmp_name'];
+        $ext = strtolower(pathinfo((string) ($_FILES['archivo']['name'] ?? ''), PATHINFO_EXTENSION));
+        $readerType = $ext === 'xls' ? 'Xls' : 'Xlsx';
+
+        try {
+            $reader = IOFactory::createReader($readerType);
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($tmpPath);
+            $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        } catch (Throwable $e) {
+            error_log('[AlumnosExcelImport] ' . $e->getMessage());
+            $this->jsonError('No fue posible leer el archivo Excel. Verifica que no esté dañado.', 422);
+        }
+
+        $nuevos = 0;
+        $reutilizados = 0;
+        $inscritos = 0;
+        $yaInscritos = 0;
+        $errores = [];
+        $fechaHoy = date('Y-m-d');
+
+        foreach ($rows as $index => $row) {
+            if ($index === 0) {
+                continue;
+            }
+            $numFila = $index + 1;
+
+            $curp = strtoupper(trim((string) ($row[0] ?? '')));
+            $nombre = Validator::cleanString($row[1] ?? '');
+            $paterno = Validator::cleanString($row[2] ?? '');
+            $materno = Validator::cleanString($row[3] ?? '');
+            $gradoRaw = trim((string) ($row[4] ?? ''));
+            $grupoRaw = trim(str_replace(['"', "'"], '', (string) ($row[5] ?? '')));
+
+            if ($curp === '' && $nombre === '' && $paterno === '' && $materno === '') {
+                continue;
+            }
+
+            if (!Validator::isValidCurp($curp)) {
+                $errores[] = "Fila {$numFila}: CURP inválida ({$curp}).";
+                continue;
+            }
+
+            if (!Validator::isOnlyLetters($nombre, 2, 80)
+                || !Validator::isOnlyLetters($paterno, 2, 80)
+                || !Validator::isOnlyLetters($materno, 2, 80)
+            ) {
+                $errores[] = "Fila {$numFila} ({$curp}): Nombre y apellidos deben contener solo letras.";
+                continue;
+            }
+
+            $grupoDestino = null;
+            if ($gradoRaw !== '' || $grupoRaw !== '') {
+                $numGrado = 0;
+                if (preg_match('/([1-6])/', $gradoRaw, $mGrado)) {
+                    $numGrado = (int) $mGrado[1];
+                }
+                if ($numGrado <= 0 || $grupoRaw === '') {
+                    $errores[] = "Fila {$numFila} ({$curp}): Especifica tanto GRADO (ej. 1, 2, 3) como GRUPO (ej. A, B).";
+                    continue;
+                }
+                $grupoDestino = $this->grupoModel->findByNumeroGradoYNombre($numGrado, $grupoRaw);
+                if (!$grupoDestino) {
+                    $errores[] = "Fila {$numFila} ({$curp}): No existe el grupo activo {$numGrado}° \"{$grupoRaw}\".";
+                    continue;
+                }
+            } elseif ($grupoDefault !== null) {
+                $grupoDestino = $grupoDefault;
+            }
+
+            $existente = $this->model->findByCurp($curp);
+            if ($existente) {
+                $idAlumno = (int) $existente['id_alumno'];
+                $this->model->activarSiInactivo($idAlumno);
+                $reutilizados++;
+            } else {
+                $idAlumno = $this->model->create($curp, $nombre, $paterno, $materno);
+                $nuevos++;
+            }
+
+            if ($grupoDestino !== null) {
+                if ($this->inscripcionModel->alumnoInscritoEnCiclo($idAlumno, $idCiclo)) {
+                    $yaInscritos++;
+                } else {
+                    $this->inscripcionModel->create($idAlumno, (int) $grupoDestino['id_grupo'], $idCiclo, $fechaHoy, 'ACTIVA');
+                    $inscritos++;
+                }
+            }
+        }
+
+        $msg = "Importación completada: {$nuevos} alumno(s) nuevo(s), {$reutilizados} existente(s) reutilizado(s) sin duplicar, {$inscritos} inscrito(s) al ciclo activo";
+        if ($yaInscritos > 0) {
+            $msg .= ", {$yaInscritos} ya inscrito(s)";
+        }
+        if ($errores !== []) {
+            $msg .= ', ' . count($errores) . ' fila(s) con observaciones';
+        }
+        $msg .= '.';
+
+        $this->jsonSuccess($msg, [
+            'nuevos'       => $nuevos,
+            'reutilizados' => $reutilizados,
+            'inscritos'    => $inscritos,
+            'ya_inscritos' => $yaInscritos,
+            'errores'      => $errores,
+        ]);
     }
 }

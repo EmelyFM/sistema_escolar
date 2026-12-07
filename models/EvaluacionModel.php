@@ -33,7 +33,8 @@ final class EvaluacionModel
                     p.activo,
                     c.nombre AS ciclo_nombre,
                     c.activo AS ciclo_activo,
-                    (p.activo = 1 AND c.activo = 1 AND CURDATE() BETWEEN p.fecha_inicio AND p.fecha_fin) AS vigente_hoy,
+                    (p.fecha_inicio = '1970-01-01') AS fechas_pendientes,
+                    (p.activo = 1 AND c.activo = 1 AND p.fecha_inicio <> '1970-01-01' AND CURDATE() BETWEEN p.fecha_inicio AND p.fecha_fin) AS vigente_hoy,
                     (SELECT COUNT(*) FROM actividades a WHERE a.id_periodo = p.id_periodo) AS total_actividades
                 FROM periodos_evaluacion p
                 INNER JOIN ciclos_escolares c ON c.id_ciclo = p.id_ciclo
@@ -57,7 +58,8 @@ final class EvaluacionModel
                     p.*,
                     c.nombre AS ciclo_nombre,
                     c.activo AS ciclo_activo,
-                    (p.activo = 1 AND c.activo = 1 AND CURDATE() BETWEEN p.fecha_inicio AND p.fecha_fin) AS vigente_hoy
+                    (p.fecha_inicio = '1970-01-01') AS fechas_pendientes,
+                    (p.activo = 1 AND c.activo = 1 AND p.fecha_inicio <> '1970-01-01' AND CURDATE() BETWEEN p.fecha_inicio AND p.fecha_fin) AS vigente_hoy
                 FROM periodos_evaluacion p
                 INNER JOIN ciclos_escolares c ON c.id_ciclo = p.id_ciclo
                 WHERE p.id_periodo = :id
@@ -148,6 +150,95 @@ final class EvaluacionModel
     }
 
     /**
+     * Garantiza que el ciclo indicado tenga los períodos institucionales con los mismos nombres
+     * del ciclo anterior, fechas pendientes por definir y 0 actividades al iniciar un ciclo nuevo.
+     */
+    public function ensurePeriodosCiclo(int $idCiclo): void
+    {
+        if ($idCiclo <= 0) {
+            return;
+        }
+
+        $plantilla = [
+            1 => 'Trimestre 1',
+            2 => 'Trimestre 2',
+            3 => 'Trimestre 3',
+        ];
+
+        $stmtRefCiclo = $this->db->prepare(
+            "SELECT c.id_ciclo
+             FROM ciclos_escolares c
+             INNER JOIN periodos_evaluacion p ON p.id_ciclo = c.id_ciclo
+             WHERE c.id_ciclo <> :id_ciclo
+             GROUP BY c.id_ciclo, c.fecha_inicio
+             ORDER BY c.fecha_inicio DESC, c.id_ciclo DESC
+             LIMIT 1"
+        );
+        $stmtRefCiclo->execute([':id_ciclo' => $idCiclo]);
+        $idCicloRef = (int) ($stmtRefCiclo->fetchColumn() ?: 0);
+
+        if ($idCicloRef > 0) {
+            $stmtRef = $this->db->prepare(
+                "SELECT numero_periodo, nombre
+                 FROM periodos_evaluacion
+                 WHERE id_ciclo = :id_ref
+                 ORDER BY numero_periodo ASC"
+            );
+            $stmtRef->execute([':id_ref' => $idCicloRef]);
+            $rowsRef = $stmtRef->fetchAll();
+            if ($rowsRef !== []) {
+                $customPlantilla = [];
+                foreach ($rowsRef as $r) {
+                    $num = (int) $r['numero_periodo'];
+                    $cleanName = trim((string) preg_replace('/\s*\(\d{4}-\d{4}\)\s*$/', '', (string) $r['nombre']));
+                    $customPlantilla[$num] = $cleanName !== '' ? $cleanName : "Trimestre {$num}";
+                }
+                foreach ($plantilla as $defaultNum => $defaultName) {
+                    if (!isset($customPlantilla[$defaultNum])) {
+                        $customPlantilla[$defaultNum] = $defaultName;
+                    }
+                }
+                ksort($customPlantilla);
+                $plantilla = $customPlantilla;
+            }
+        }
+
+        $stmtActuales = $this->db->prepare(
+            "SELECT id_periodo, numero_periodo, nombre
+             FROM periodos_evaluacion
+             WHERE id_ciclo = :id_ciclo"
+        );
+        $stmtActuales->execute([':id_ciclo' => $idCiclo]);
+        $existentes = [];
+        foreach ($stmtActuales->fetchAll() as $row) {
+            $existentes[(int) $row['numero_periodo']] = $row;
+        }
+
+        $stmtIns = $this->db->prepare(
+            "INSERT INTO periodos_evaluacion (id_ciclo, numero_periodo, nombre, fecha_inicio, fecha_fin, activo)
+             VALUES (:id_ciclo, :numero, :nombre, '1970-01-01', '1970-01-01', 0)"
+        );
+        $stmtSyncName = $this->db->prepare(
+            "UPDATE periodos_evaluacion SET nombre = :nombre WHERE id_periodo = :id_periodo"
+        );
+
+        foreach ($plantilla as $num => $nombreCanonico) {
+            if (!isset($existentes[$num])) {
+                $stmtIns->execute([
+                    ':id_ciclo' => $idCiclo,
+                    ':numero'   => $num,
+                    ':nombre'   => $nombreCanonico,
+                ]);
+            } elseif ((string) $existentes[$num]['nombre'] !== $nombreCanonico) {
+                $stmtSyncName->execute([
+                    ':nombre'     => $nombreCanonico,
+                    ':id_periodo' => (int) $existentes[$num]['id_periodo'],
+                ]);
+            }
+        }
+    }
+
+    /**
      * Valida en MySQL si el período está autorizado para captura docente hoy (RN-09).
      *
      * @return array{autorizado: bool, motivo: string, periodo: ?array}
@@ -167,6 +258,14 @@ final class EvaluacionModel
             return [
                 'autorizado' => false,
                 'motivo'     => 'El período pertenece a un ciclo escolar inactivo.',
+                'periodo'    => $periodo,
+            ];
+        }
+
+        if ((int) ($periodo['fechas_pendientes'] ?? 0) === 1) {
+            return [
+                'autorizado' => false,
+                'motivo'     => 'La Dirección aún no ha configurado las fechas de inicio y fin de este período para el ciclo activo (RN-09).',
                 'periodo'    => $periodo,
             ];
         }

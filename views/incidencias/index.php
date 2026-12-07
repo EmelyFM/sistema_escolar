@@ -80,7 +80,8 @@ if (!defined('APP_ACCESS')) {
                 <div class="row g-2 mb-3">
                     <div class="col-md-4">
                         <label for="incCiclo" class="form-label fw-semibold">Ciclo Escolar</label>
-                        <select class="form-select" id="incCiclo" required></select>
+                        <select class="form-select" id="incCiclo" required disabled></select>
+                        <div class="form-text"><i class="bi bi-lock-fill me-1"></i>Se asigna automáticamente el ciclo escolar activo.</div>
                     </div>
                     <div class="col-md-4">
                         <label for="incModalidad" class="form-label fw-semibold">Modalidad</label>

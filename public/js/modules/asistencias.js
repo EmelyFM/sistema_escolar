@@ -239,18 +239,15 @@
 
             filtroCiclo.innerHTML = '<option value="">Todos los ciclos</option>';
             const importCiclo = document.getElementById('importCiclo');
-            importCiclo.innerHTML = '';
 
             ciclos.forEach((c) => {
                 const label = Number(c.activo) === 1 ? `${c.nombre} (Activo)` : c.nombre;
                 const opt = new Option(label, c.id_ciclo);
                 if (Number(c.activo) === 1) opt.selected = true;
                 filtroCiclo.add(opt);
-
-                const optImp = new Option(label, c.id_ciclo);
-                if (Number(c.activo) === 1) optImp.selected = true;
-                importCiclo.add(optImp);
             });
+            // Importación: el ciclo queda fijo en el ciclo escolar activo (no editable)
+            CicloActivo.lockSelect(importCiclo, ciclos);
 
             filtroGrupo.innerHTML = '<option value="">Todos los grupos</option>';
             grupos.forEach((g) => {

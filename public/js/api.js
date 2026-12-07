@@ -230,6 +230,37 @@
         }
     };
 
+    /**
+     * Ciclo escolar activo: los formularios de captura no permiten elegir ciclos pasados.
+     * El select queda fijo (deshabilitado) con el ciclo activo definido por la Dirección.
+     */
+    const CicloActivo = {
+        find(ciclos) {
+            return (ciclos || []).find((c) => Number(c.activo) === 1) || null;
+        },
+
+        setFixed(selectEl, idCiclo, nombre) {
+            if (!selectEl) return;
+            selectEl.innerHTML = '';
+            const hasValue = idCiclo !== null && idCiclo !== undefined && idCiclo !== '';
+            const label = hasValue ? String(nombre || '') : 'Sin ciclo escolar activo';
+            selectEl.add(new Option(label, hasValue ? String(idCiclo) : '', true, true));
+            selectEl.disabled = true;
+            selectEl.classList.add('bg-light');
+            selectEl.title = 'Definido automáticamente por el ciclo escolar activo';
+        },
+
+        lockSelect(selectEl, ciclos) {
+            const activo = this.find(ciclos);
+            if (activo) {
+                this.setFixed(selectEl, activo.id_ciclo, `${activo.nombre} (Activo)`);
+            } else {
+                this.setFixed(selectEl, null, null);
+            }
+            return activo;
+        }
+    };
+
     const AppRouter = {
         mainContainer: null,
         abortController: null,
@@ -716,5 +747,6 @@
     window.DT_LANG_ES = DT_LANG_ES;
     window.FormValidation = FormValidation;
     window.onViewReady = onViewReady;
+    window.CicloActivo = CicloActivo;
     window.AppRouter = AppRouter;
 })(window);

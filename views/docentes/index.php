@@ -165,7 +165,8 @@ if (!defined('APP_ACCESS')) {
             <div class="modal-body">
                 <div class="mb-3">
                     <label for="asignacionCiclo" class="form-label fw-semibold">Ciclo Escolar</label>
-                    <select class="form-select" id="asignacionCiclo" required></select>
+                    <select class="form-select" id="asignacionCiclo" required disabled></select>
+                    <div class="form-text"><i class="bi bi-lock-fill me-1"></i>La asignación se registra en el ciclo escolar activo.</div>
                 </div>
                 <div class="mb-3">
                     <label for="asignacionDocente" class="form-label fw-semibold">Docente</label>

@@ -105,19 +105,16 @@
         const currentFilter = filtroCiclo.value;
         filtroCiclo.innerHTML = '<option value="">Todos los ciclos</option>';
         const selectCiclo = document.getElementById('asignacionCiclo');
-        selectCiclo.innerHTML = '<option value="">Selecciona ciclo...</option>';
 
         ciclos.forEach((c) => {
             const opt1 = document.createElement('option');
             opt1.value = c.id_ciclo;
             opt1.textContent = Number(c.activo) === 1 ? `${c.nombre} (Activo)` : c.nombre;
             filtroCiclo.appendChild(opt1);
-
-            const opt2 = opt1.cloneNode(true);
-            if (Number(c.activo) === 1) opt2.selected = true;
-            selectCiclo.appendChild(opt2);
         });
         if (currentFilter) filtroCiclo.value = currentFilter;
+        // Asignación: el ciclo queda fijo en el ciclo escolar activo (no editable)
+        CicloActivo.lockSelect(selectCiclo, ciclos);
 
         const selectDoc = document.getElementById('asignacionDocente');
         selectDoc.innerHTML = '<option value="">Selecciona docente...</option>';
@@ -306,7 +303,6 @@
         e.preventDefault();
         try {
             const res = await Api.post('api/asignaciones/store', {
-                id_ciclo: Number(document.getElementById('asignacionCiclo').value),
                 id_docente: Number(document.getElementById('asignacionDocente').value),
                 id_grupo: Number(document.getElementById('asignacionGrupo').value)
             });

@@ -152,4 +152,174 @@ final class InscripcionModel
         $stmt = $this->db->prepare("DELETE FROM inscripciones WHERE id_inscripcion = :id");
         return $stmt->execute([':id' => $id]);
     }
+
+    /**
+     * Inserta múltiples inscripciones en el ciclo activo omitiendo alumnos ya inscritos en él (RN-04).
+     *
+     * @param int[] $idsAlumnos
+     * @return array{insertados: int, omitidos: int}
+     */
+    public function createMasivo(
+        array $idsAlumnos,
+        int $idGrupo,
+        int $idCiclo,
+        string $fechaInscripcion,
+        string $estado = 'ACTIVA'
+    ): array {
+        $insertados = 0;
+        $omitidos = 0;
+
+        $this->db->beginTransaction();
+        try {
+            $stmtCheck = $this->db->prepare(
+                "SELECT 1 FROM inscripciones WHERE id_alumno = :id_alumno AND id_ciclo = :id_ciclo LIMIT 1"
+            );
+            $stmtIns = $this->db->prepare(
+                "INSERT INTO inscripciones (id_alumno, id_grupo, id_ciclo, fecha_inscripcion, estado)
+                 VALUES (:id_alumno, :id_grupo, :id_ciclo, :fecha_inscripcion, :estado)"
+            );
+
+            foreach ($idsAlumnos as $idAlumno) {
+                $stmtCheck->execute([
+                    ':id_alumno' => $idAlumno,
+                    ':id_ciclo'  => $idCiclo,
+                ]);
+                if ($stmtCheck->fetchColumn()) {
+                    $omitidos++;
+                    continue;
+                }
+
+                $stmtIns->execute([
+                    ':id_alumno'         => $idAlumno,
+                    ':id_grupo'          => $idGrupo,
+                    ':id_ciclo'          => $idCiclo,
+                    ':fecha_inscripcion' => $fechaInscripcion,
+                    ':estado'            => $estado,
+                ]);
+                $insertados++;
+            }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        return [
+            'insertados' => $insertados,
+            'omitidos'   => $omitidos,
+        ];
+    }
+
+    /**
+     * Obtiene únicamente los alumnos activos de un grupo del ciclo previo que AÚN NO están inscritos en el ciclo activo.
+     */
+    public function getCandidatosPromocion(int $idCicloOrigen, int $idGrupoOrigen, int $idCicloDestino): array
+    {
+        $sql = "SELECT
+                    a.id_alumno,
+                    a.curp,
+                    CONCAT_WS(' ', a.apellido_paterno, a.apellido_materno, a.nombre) AS alumno_nombre,
+                    i.id_inscripcion AS id_inscripcion_origen,
+                    gr.numero_grado,
+                    gr.nombre AS grado_origen,
+                    g.nombre AS grupo_origen,
+                    (
+                        SELECT ROUND(AVG(cal.calificacion), 1)
+                        FROM calificaciones cal
+                        WHERE cal.id_inscripcion = i.id_inscripcion
+                    ) AS promedio_referencia
+                FROM inscripciones i
+                INNER JOIN alumnos a ON a.id_alumno = i.id_alumno
+                INNER JOIN grupos g ON g.id_grupo = i.id_grupo
+                INNER JOIN grados gr ON gr.id_grado = g.id_grado
+                LEFT JOIN inscripciones idest
+                    ON idest.id_alumno = a.id_alumno AND idest.id_ciclo = :id_ciclo_destino
+                WHERE i.id_ciclo = :id_ciclo_origen
+                  AND i.id_grupo = :id_grupo_origen
+                  AND i.estado = 'ACTIVA'
+                  AND a.activo = 1
+                  AND idest.id_inscripcion IS NULL
+                ORDER BY a.apellido_paterno ASC, a.apellido_materno ASC, a.nombre ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            ':id_ciclo_destino' => $idCicloDestino,
+            ':id_ciclo_origen'  => $idCicloOrigen,
+            ':id_grupo_origen'  => $idGrupoOrigen,
+        ]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Cuenta cuántos alumnos activos de ese grupo del ciclo previo ya cuentan con inscripción en el ciclo activo.
+     */
+    public function countYaInscritosDeGrupoOrigen(int $idCicloOrigen, int $idGrupoOrigen, int $idCicloDestino): int
+    {
+        $sql = "SELECT COUNT(*)
+                FROM inscripciones i
+                INNER JOIN alumnos a ON a.id_alumno = i.id_alumno
+                INNER JOIN inscripciones idest
+                    ON idest.id_alumno = a.id_alumno AND idest.id_ciclo = :id_ciclo_destino
+                WHERE i.id_ciclo = :id_ciclo_origen
+                  AND i.id_grupo = :id_grupo_origen
+                  AND i.estado = 'ACTIVA'
+                  AND a.activo = 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            ':id_ciclo_destino' => $idCicloDestino,
+            ':id_ciclo_origen'  => $idCicloOrigen,
+            ':id_grupo_origen'  => $idGrupoOrigen,
+        ]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Marca como inactivos (egresados) a los alumnos seleccionados de último grado que no estén inscritos en el ciclo activo.
+     *
+     * @param int[] $idsAlumnos
+     */
+    public function egresarAlumnosMasivo(array $idsAlumnos, int $idCicloActivo): int
+    {
+        $egresados = 0;
+
+        $this->db->beginTransaction();
+        try {
+            $stmtCheck = $this->db->prepare(
+                "SELECT 1 FROM inscripciones WHERE id_alumno = :id_alumno AND id_ciclo = :id_ciclo AND estado = 'ACTIVA' LIMIT 1"
+            );
+            $stmtUpd = $this->db->prepare(
+                "UPDATE alumnos SET activo = 0 WHERE id_alumno = :id_alumno AND activo = 1"
+            );
+
+            foreach ($idsAlumnos as $idAlumno) {
+                $stmtCheck->execute([
+                    ':id_alumno' => $idAlumno,
+                    ':id_ciclo'  => $idCicloActivo,
+                ]);
+                if ($stmtCheck->fetchColumn()) {
+                    continue;
+                }
+
+                $stmtUpd->execute([':id_alumno' => $idAlumno]);
+                if ($stmtUpd->rowCount() > 0) {
+                    $egresados++;
+                }
+            }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        return $egresados;
+    }
 }

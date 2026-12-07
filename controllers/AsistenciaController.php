@@ -412,17 +412,8 @@ final class AsistenciaController extends Controller
             $this->jsonError((string) $check['error'], 422);
         }
 
-        $idCiclo = isset($_POST['id_ciclo']) && Validator::isPositiveInt($_POST['id_ciclo'])
-            ? (int) $_POST['id_ciclo']
-            : null;
-
-        if ($idCiclo === null) {
-            $cicloActivo = $this->cicloModel->getActivo();
-            $idCiclo = $cicloActivo ? (int) $cicloActivo['id_ciclo'] : null;
-        }
-        if ($idCiclo === null) {
-            $this->jsonError('No existe un ciclo escolar seleccionado o activo.', 422);
-        }
+        // El ciclo no se elige: la importación siempre se asocia al ciclo escolar activo
+        $idCiclo = $this->requireCicloActivoId();
 
         $tmpPath = (string) $_FILES['archivo']['tmp_name'];
         $ext = strtolower(pathinfo((string) ($_FILES['archivo']['name'] ?? ''), PATHINFO_EXTENSION));

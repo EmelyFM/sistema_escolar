@@ -96,6 +96,23 @@ final class AlumnoModel
         return $row ?: null;
     }
 
+    public function findByCurp(string $curp): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT id_alumno, curp, nombre, apellido_paterno, apellido_materno, activo
+             FROM alumnos WHERE UPPER(curp) = UPPER(:curp) LIMIT 1"
+        );
+        $stmt->execute([':curp' => $curp]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    public function activarSiInactivo(int $id): void
+    {
+        $stmt = $this->db->prepare("UPDATE alumnos SET activo = 1 WHERE id_alumno = :id AND activo = 0");
+        $stmt->execute([':id' => $id]);
+    }
+
     public function existsCurp(string $curp, ?int $excludeId = null): bool
     {
         $sql = "SELECT 1 FROM alumnos WHERE UPPER(curp) = UPPER(:curp)";

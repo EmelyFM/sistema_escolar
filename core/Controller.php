@@ -120,4 +120,17 @@ abstract class Controller
     {
         Response::json(false, $message, $data, $status);
     }
+
+    /**
+     * Devuelve el id del ciclo escolar activo; los registros nuevos siempre se asocian a él.
+     */
+    protected function requireCicloActivoId(): int
+    {
+        $ciclo = (new CicloEscolarModel())->getActivo();
+        if (!$ciclo) {
+            $this->jsonError('No hay un ciclo escolar activo. La Dirección debe activar un ciclo escolar antes de registrar datos.', 422);
+        }
+
+        return (int) $ciclo['id_ciclo'];
+    }
 }

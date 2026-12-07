@@ -65,6 +65,14 @@
     const curpInput = document.getElementById('alumnoCurp');
     const curpCounter = document.getElementById('curpCounter');
     const activoWrap = document.getElementById('alumnoActivoWrap');
+    const grupoDirectoWrap = document.getElementById('alumnoGrupoDirectoWrap');
+    const grupoDirectoSelect = document.getElementById('alumnoGrupoDirecto');
+
+    const modalImportEl = document.getElementById('modalImportarAlumnos');
+    const modalImport = modalImportEl ? new bootstrap.Modal(modalImportEl) : null;
+    const formImport = document.getElementById('formImportarAlumnos');
+    const importCicloSelect = document.getElementById('importAlumnoCiclo');
+    const importGrupoDefault = document.getElementById('importAlumnoGrupoDefault');
 
     const CURP_REGEX = /^[A-Z][AEIOUX][A-Z]{2}\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[HM](AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)[B-DF-HJ-NP-TV-Z]{3}[0-9A-Z]\d$/;
 
@@ -116,6 +124,35 @@
         }
     };
 
+    const loadAuxCatalogs = async () => {
+        try {
+            const [ciclosRes, gruposRes] = await Promise.all([
+                Api.get('api/ciclos/list'),
+                Api.get('api/grupos/list', { activos: 1 })
+            ]);
+            const ciclos = ciclosRes.data.items || [];
+            const grupos = gruposRes.data.items || [];
+
+            if (importCicloSelect) {
+                CicloActivo.lockSelect(importCicloSelect, ciclos);
+            }
+            if (grupoDirectoSelect) {
+                grupoDirectoSelect.innerHTML = '<option value="">Sin grupo por ahora (solo registrar en padrón)</option>';
+                grupos.forEach((g) => {
+                    grupoDirectoSelect.add(new Option(`${g.grado_nombre} "${g.nombre}"`, g.id_grupo));
+                });
+            }
+            if (importGrupoDefault) {
+                importGrupoDefault.innerHTML = '<option value="">Usar columnas GRADO y GRUPO del archivo Excel</option>';
+                grupos.forEach((g) => {
+                    importGrupoDefault.add(new Option(`${g.grado_nombre} "${g.nombre}"`, g.id_grupo));
+                });
+            }
+        } catch (_) {
+            // No bloquear tabla principal si falla catálogo auxiliar
+        }
+    };
+
     const loadAlumnos = async () => {
         try {
             const res = await Api.get('api/alumnos/list');
@@ -129,6 +166,7 @@
         form.reset();
         document.getElementById('alumnoId').value = '';
         activoWrap.classList.add('d-none');
+        if (grupoDirectoWrap) grupoDirectoWrap.classList.remove('d-none');
         document.getElementById('alumnoActivo').checked = true;
         document.getElementById('modalAlumnoTitle').textContent = 'Nuevo Alumno';
         updateCurpCounter();
@@ -149,6 +187,7 @@
             document.getElementById('alumnoMaterno').value = item.apellido_materno;
             document.getElementById('alumnoActivo').checked = Number(item.activo) === 1;
             activoWrap.classList.remove('d-none');
+            if (grupoDirectoWrap) grupoDirectoWrap.classList.add('d-none');
             document.getElementById('modalAlumnoTitle').textContent = 'Editar Alumno';
             updateCurpCounter();
             modal.show();
@@ -194,6 +233,9 @@
                 payload.activo = document.getElementById('alumnoActivo').checked ? 1 : 0;
                 res = await Api.put('api/alumnos/update', payload);
             } else {
+                if (grupoDirectoSelect && grupoDirectoSelect.value) {
+                    payload.id_grupo = Number(grupoDirectoSelect.value);
+                }
                 res = await Api.post('api/alumnos/store', payload);
             }
             modal.hide();
@@ -204,5 +246,61 @@
         }
     });
 
-    onViewReady(loadAlumnos);
+    const btnOpenImport = document.getElementById('btnImportarAlumnosExcel');
+    if (btnOpenImport && modalImport && formImport) {
+        btnOpenImport.addEventListener('click', async () => {
+            formImport.reset();
+            await loadAuxCatalogs();
+            modalImport.show();
+        });
+
+        const btnPlantilla = document.getElementById('btnPlantillaAlumnosExcel');
+        if (btnPlantilla) {
+            btnPlantilla.addEventListener('click', async () => {
+                try {
+                    await Api.download('api/alumnos/plantilla-excel', null, 'plantilla_alumnos_ingreso.xlsx');
+                } catch (err) {
+                    Notify.error(err.message);
+                }
+            });
+        }
+
+        formImport.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fileInput = document.getElementById('importAlumnoArchivo');
+            if (!fileInput.files || fileInput.files.length === 0) {
+                Notify.warning('Selecciona un archivo Excel (.xlsx o .xls) para importar.');
+                return;
+            }
+
+            const btnSubmit = document.getElementById('btnSubirAlumnosExcel');
+            const originalHtml = btnSubmit.innerHTML;
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Importando...';
+
+            try {
+                const fd = new FormData(formImport);
+                const res = await Api.upload('api/alumnos/importar-excel', fd);
+                modalImport.hide();
+
+                const errs = res.data?.errores || [];
+                if (errs.length > 0) {
+                    const detalle = errs.slice(0, 6).join('\n') + (errs.length > 6 ? `\n...y ${errs.length - 6} más.` : '');
+                    await Notify.warning(`${res.message}\n\n${detalle}`, 'Importación con observaciones');
+                } else {
+                    Notify.success(res.message);
+                }
+                await loadAlumnos();
+            } catch (err) {
+                Notify.error(err.message);
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = originalHtml;
+            }
+        });
+    }
+
+    onViewReady(async () => {
+        await Promise.all([loadAuxCatalogs(), loadAlumnos()]);
+    });
 })();

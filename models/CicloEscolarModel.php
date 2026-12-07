@@ -41,6 +41,45 @@ final class CicloEscolarModel
         return $row ?: null;
     }
 
+    /**
+     * Obtiene el ciclo escolar inmediato previo al ciclo escolar activo.
+     */
+    public function getPrevioAlActivo(): ?array
+    {
+        $activo = $this->getActivo();
+        if (!$activo) {
+            return null;
+        }
+
+        $stmt = $this->db->prepare(
+            "SELECT id_ciclo, nombre, fecha_inicio, fecha_fin, activo
+             FROM ciclos_escolares
+             WHERE id_ciclo <> :id_activo
+               AND fecha_inicio < :fecha_inicio
+             ORDER BY fecha_inicio DESC, id_ciclo DESC
+             LIMIT 1"
+        );
+        $stmt->execute([
+            ':id_activo'    => (int) $activo['id_ciclo'],
+            ':fecha_inicio' => $activo['fecha_inicio'],
+        ]);
+        $row = $stmt->fetch();
+        if ($row) {
+            return $row;
+        }
+
+        $stmtFallback = $this->db->prepare(
+            "SELECT id_ciclo, nombre, fecha_inicio, fecha_fin, activo
+             FROM ciclos_escolares
+             WHERE id_ciclo <> :id_activo
+             ORDER BY fecha_inicio DESC, id_ciclo DESC
+             LIMIT 1"
+        );
+        $stmtFallback->execute([':id_activo' => (int) $activo['id_ciclo']]);
+        $fallback = $stmtFallback->fetch();
+        return $fallback ?: null;
+    }
+
     public function findById(int $id): ?array
     {
         $stmt = $this->db->prepare(

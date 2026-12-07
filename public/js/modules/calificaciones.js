@@ -38,7 +38,10 @@
         periodosCache
             .filter((p) => !idCiclo || Number(p.id_ciclo) === Number(idCiclo))
             .forEach((p) => {
-                const label = Number(p.vigente_hoy) === 1 ? `${p.nombre} (Vigente hoy)` : `${p.nombre} (Cerrado)`;
+                const pendiente = Number(p.fechas_pendientes) === 1;
+                const label = Number(p.vigente_hoy) === 1
+                    ? `${p.nombre} (Vigente hoy)`
+                    : (pendiente ? `${p.nombre} (Sin fechas definidas)` : `${p.nombre} (Cerrado)`);
                 const opt = new Option(label, p.id_periodo);
                 if (Number(p.vigente_hoy) === 1) opt.selected = true;
                 selPeriodo.add(opt);

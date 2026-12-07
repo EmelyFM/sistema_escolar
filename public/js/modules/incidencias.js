@@ -38,6 +38,8 @@
 
     incModalidad.addEventListener('change', syncModalidadUI);
 
+    let ciclosCache = [];
+
     const loadCatalogs = async () => {
         const [ciclosRes, alumnosRes, docentesRes] = await Promise.all([
             Api.get('api/ciclos/list'),
@@ -45,19 +47,18 @@
             Api.get('api/docentes/list', { activos: 1 })
         ]);
 
+        ciclosCache = ciclosRes.data.items || [];
         filtroCiclo.innerHTML = '<option value="">Todos los ciclos</option>';
-        incCiclo.innerHTML = '';
-        (ciclosRes.data.items || []).forEach((c) => {
+        ciclosCache.forEach((c) => {
             const label = Number(c.activo) === 1 ? `${c.nombre} (Activo)` : c.nombre;
             const optF = new Option(label, c.id_ciclo);
-            const optM = new Option(label, c.id_ciclo);
             if (Number(c.activo) === 1) {
                 optF.selected = true;
-                optM.selected = true;
             }
             filtroCiclo.add(optF);
-            incCiclo.add(optM);
         });
+        // Captura: el ciclo queda fijo en el ciclo escolar activo (no editable)
+        CicloActivo.lockSelect(incCiclo, ciclosCache);
 
         incAlumnos.innerHTML = '';
         (alumnosRes.data.items || []).forEach((a) => {
@@ -141,6 +142,7 @@
 
     document.getElementById('btnNuevaIncidencia').addEventListener('click', () => {
         form.reset();
+        CicloActivo.lockSelect(incCiclo, ciclosCache);
         document.getElementById('incId').value = '';
         document.getElementById('incFecha').value = new Date().toISOString().slice(0, 10);
         incModalidad.value = 'ALUMNO_ALUMNO';
@@ -185,7 +187,8 @@
             if (!item) return;
 
             document.getElementById('incId').value = item.id_incidencia;
-            incCiclo.value = item.id_ciclo;
+            // Al editar se muestra el ciclo original de la incidencia, sin poder cambiarlo
+            CicloActivo.setFixed(incCiclo, item.id_ciclo, item.ciclo_nombre);
             incModalidad.value = item.modalidad;
             document.getElementById('incFecha').value = item.fecha;
             document.getElementById('incDescripcion').value = item.descripcion;
@@ -229,7 +232,6 @@
         const docentes = Array.from(incDocentes.selectedOptions).map((o) => Number(o.value));
 
         const payload = {
-            id_ciclo: Number(incCiclo.value),
             modalidad: incModalidad.value,
             fecha: document.getElementById('incFecha').value,
             descripcion: document.getElementById('incDescripcion').value.trim(),

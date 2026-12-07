@@ -187,7 +187,8 @@ final class DocenteController extends Controller
         $payload = $this->getPayload();
         $idDocente = (int) ($payload['id_docente'] ?? 0);
         $idGrupo = (int) ($payload['id_grupo'] ?? 0);
-        $idCiclo = (int) ($payload['id_ciclo'] ?? 0);
+        // El ciclo no se elige: la asignación siempre corresponde al ciclo escolar activo
+        $idCiclo = $this->requireCicloActivoId();
 
         $docente = $idDocente > 0 ? $this->model->findById($idDocente) : null;
         $grupo = $idGrupo > 0 ? $this->grupoModel->findById($idGrupo) : null;

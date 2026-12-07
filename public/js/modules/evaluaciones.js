@@ -11,49 +11,39 @@
         const filtroCiclo = document.getElementById('filtroCicloPeriodo');
         const selectCiclo = document.getElementById('periodoCiclo');
 
-        const loadCiclos = async () => {
-            const res = await Api.get('api/ciclos/list');
-            const ciclos = res.data.items || [];
-            filtroCiclo.innerHTML = '<option value="">Todos los ciclos</option>';
-            selectCiclo.innerHTML = '';
-
-            ciclos.forEach((c) => {
-                const label = Number(c.activo) === 1 ? `${c.nombre} (Activo)` : c.nombre;
-                const optF = new Option(label, c.id_ciclo);
-                const optM = new Option(label, c.id_ciclo);
-                if (Number(c.activo) === 1) {
-                    optF.selected = true;
-                    optM.selected = true;
-                }
-                filtroCiclo.add(optF);
-                selectCiclo.add(optM);
-            });
-        };
-
         const renderTable = (items) => {
             itemsCache = items;
             const rows = items.map((p) => {
+                const pendiente = Number(p.fechas_pendientes) === 1;
                 let estadoHtml = '<span class="badge bg-secondary">Cerrado</span>';
-                if (Number(p.vigente_hoy) === 1) {
+                if (pendiente) {
+                    estadoHtml = '<span class="badge bg-info text-dark"><i class="bi bi-calendar-plus me-1"></i>Pendiente de fechas</span>';
+                } else if (Number(p.vigente_hoy) === 1) {
                     estadoHtml = '<span class="badge bg-success">Abierto y vigente hoy</span>';
                 } else if (Number(p.activo) === 1) {
                     estadoHtml = '<span class="badge bg-warning text-dark">Autorizado (fuera de fecha hoy)</span>';
                 }
+
+                const fechaInicioHtml = pendiente
+                    ? '<span class="text-muted fst-italic small">Sin definir</span>'
+                    : escapeHtml(p.fecha_inicio);
+                const fechaFinHtml = pendiente
+                    ? '<span class="text-muted fst-italic small">Sin definir</span>'
+                    : escapeHtml(p.fecha_fin);
+
+                const btnLabel = pendiente ? 'Definir fechas' : 'Fechas / Estado';
+                const btnClass = pendiente ? 'btn-inst' : 'btn-outline-primary';
                 const actions = `
-                    <div class="btn-group btn-group-sm">
-                        <button type="button" class="btn btn-outline-primary btn-edit" data-id="${Number(p.id_periodo)}" title="Editar">
-                            <i class="bi bi-pencil-square"></i>
-                        </button>
-                        <button type="button" class="btn btn-outline-danger btn-delete" data-id="${Number(p.id_periodo)}" title="Eliminar">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </div>`;
+                    <button type="button" class="btn ${btnClass} btn-sm btn-edit" data-id="${Number(p.id_periodo)}">
+                        <i class="bi bi-calendar2-range me-1"></i>${btnLabel}
+                    </button>`;
+
                 return [
                     escapeHtml(p.ciclo_nombre),
                     Number(p.numero_periodo),
-                    escapeHtml(p.nombre),
-                    escapeHtml(p.fecha_inicio),
-                    escapeHtml(p.fecha_fin),
+                    `<span class="fw-semibold">${escapeHtml(p.nombre)}</span>`,
+                    fechaInicioHtml,
+                    fechaFinHtml,
                     `<span class="badge bg-light text-dark border">${Number(p.total_actividades || 0)}</span>`,
                     estadoHtml,
                     actions
@@ -64,6 +54,10 @@
                 dt = $('#tablaPeriodos').DataTable({
                     data: rows,
                     language: DT_LANG_ES,
+                    paging: false,
+                    searching: false,
+                    info: false,
+                    order: [[1, 'asc']],
                     columnDefs: [{ targets: 7, orderable: false, className: 'text-end' }]
                 });
             } else {
@@ -73,82 +67,62 @@
 
         const loadPeriodos = async () => {
             try {
-                const params = filtroCiclo.value ? { id_ciclo: filtroCiclo.value } : null;
-                const res = await Api.get('api/periodos/list', params);
-                renderTable(res.data.items || []);
+                const res = await Api.get('api/periodos/list', { solo_ciclo_activo: 1 });
+                const cicloActivo = res.data?.ciclo_activo || null;
+                if (cicloActivo) {
+                    CicloActivo.setFixed(filtroCiclo, cicloActivo.id_ciclo, `${cicloActivo.nombre} (Activo)`);
+                    CicloActivo.setFixed(selectCiclo, cicloActivo.id_ciclo, `${cicloActivo.nombre} (Activo)`);
+                } else {
+                    CicloActivo.setFixed(filtroCiclo, null, null);
+                    CicloActivo.setFixed(selectCiclo, null, null);
+                }
+                renderTable(res.data?.items || []);
             } catch (err) {
                 Notify.error(err.message);
             }
         };
 
-        filtroCiclo.addEventListener('change', loadPeriodos);
-
-        document.getElementById('btnNuevoPeriodo').addEventListener('click', () => {
-            form.reset();
-            document.getElementById('periodoId').value = '';
-            document.getElementById('wrapPeriodoCiclo').classList.remove('d-none');
-            selectCiclo.required = true;
-            document.getElementById('periodoActivo').checked = true;
-            document.getElementById('modalPeriodoTitle').textContent = 'Nuevo Período de Evaluación';
-            modal.show();
-        });
-
-        document.querySelector('#tablaPeriodos tbody').addEventListener('click', async (e) => {
+        document.querySelector('#tablaPeriodos tbody').addEventListener('click', (e) => {
             const editBtn = e.target.closest('.btn-edit');
-            if (editBtn) {
-                const id = Number(editBtn.dataset.id);
-                const item = itemsCache.find((x) => Number(x.id_periodo) === id);
-                if (!item) return;
+            if (!editBtn) return;
 
-                document.getElementById('periodoId').value = item.id_periodo;
-                document.getElementById('wrapPeriodoCiclo').classList.add('d-none');
-                selectCiclo.required = false;
-                document.getElementById('periodoNumero').value = item.numero_periodo;
-                document.getElementById('periodoNombre').value = item.nombre;
-                document.getElementById('periodoInicio').value = item.fecha_inicio;
-                document.getElementById('periodoFin').value = item.fecha_fin;
-                document.getElementById('periodoActivo').checked = Number(item.activo) === 1;
-                document.getElementById('modalPeriodoTitle').textContent = 'Editar Período de Evaluación';
-                modal.show();
-                return;
-            }
+            const id = Number(editBtn.dataset.id);
+            const item = itemsCache.find((x) => Number(x.id_periodo) === id);
+            if (!item) return;
 
-            const delBtn = e.target.closest('.btn-delete');
-            if (delBtn) {
-                const id = Number(delBtn.dataset.id);
-                const ok = await Notify.confirm('¿Deseas eliminar este período de evaluación?', 'Eliminar período', 'Sí, eliminar');
-                if (!ok) return;
-
-                try {
-                    const res = await Api.delete('api/periodos/delete', { id_periodo: id });
-                    Notify.success(res.message);
-                    await loadPeriodos();
-                } catch (err) {
-                    Notify.error(err.message);
-                }
-            }
+            const pendiente = Number(item.fechas_pendientes) === 1;
+            document.getElementById('periodoId').value = item.id_periodo;
+            document.getElementById('periodoNumero').value = item.numero_periodo;
+            document.getElementById('periodoNombre').value = item.nombre;
+            document.getElementById('periodoInicio').value = pendiente ? '' : item.fecha_inicio;
+            document.getElementById('periodoFin').value = pendiente ? '' : item.fecha_fin;
+            document.getElementById('periodoActivo').checked = pendiente ? true : Number(item.activo) === 1;
+            document.getElementById('modalPeriodoTitle').textContent = pendiente
+                ? `Definir Fechas — ${item.nombre}`
+                : `Configurar Fechas y Vigencia — ${item.nombre}`;
+            modal.show();
         });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const id = document.getElementById('periodoId').value.trim();
+            const id = Number(document.getElementById('periodoId').value);
+            const fechaInicio = document.getElementById('periodoInicio').value;
+            const fechaFin = document.getElementById('periodoFin').value;
+
+            if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
+                Notify.warning('La fecha de fin no puede ser anterior a la fecha de inicio.');
+                return;
+            }
+
             const payload = {
-                numero_periodo: Number(document.getElementById('periodoNumero').value),
-                nombre: document.getElementById('periodoNombre').value.trim(),
-                fecha_inicio: document.getElementById('periodoInicio').value,
-                fecha_fin: document.getElementById('periodoFin').value,
+                id_periodo: id,
+                fecha_inicio: fechaInicio,
+                fecha_fin: fechaFin,
                 activo: document.getElementById('periodoActivo').checked ? 1 : 0
             };
 
             try {
-                let res;
-                if (id) {
-                    payload.id_periodo = Number(id);
-                    res = await Api.put('api/periodos/update', payload);
-                } else {
-                    payload.id_ciclo = Number(selectCiclo.value);
-                    res = await Api.post('api/periodos/store', payload);
-                }
+                const res = await Api.put('api/periodos/update', payload);
                 modal.hide();
                 Notify.success(res.message);
                 await loadPeriodos();
@@ -157,14 +131,7 @@
             }
         });
 
-        onViewReady(async () => {
-            try {
-                await loadCiclos();
-                await loadPeriodos();
-            } catch (err) {
-                Notify.error(err.message);
-            }
-        });
+        onViewReady(loadPeriodos);
         return;
     }
 
@@ -208,7 +175,8 @@
         let hayVigente = false;
         periodos.forEach((p) => {
             const vigente = Number(p.vigente_hoy) === 1;
-            const suffix = vigente ? ' (Abierto hoy)' : ' (Cerrado)';
+            const pendiente = Number(p.fechas_pendientes) === 1;
+            const suffix = vigente ? ' (Abierto hoy)' : (pendiente ? ' (Sin fechas definidas)' : ' (Cerrado)');
             const optF = new Option(`${p.nombre}${suffix}`, p.id_periodo);
             if (vigente) optF.selected = true;
             filtroPeriodo.add(optF);

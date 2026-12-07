@@ -80,8 +80,10 @@ $routes = [
     'api/alumnos/store'          => [AlumnoController::class, 'store'],
     'api/alumnos/update'         => [AlumnoController::class, 'update'],
     'api/alumnos/delete'         => [AlumnoController::class, 'delete'],
-    'api/alumnos/exportar-excel' => [AlumnoController::class, 'exportarExcel'],
-    'api/alumnos/exportar-pdf'   => [AlumnoController::class, 'exportarPdf'],
+    'api/alumnos/exportar-excel'  => [AlumnoController::class, 'exportarExcel'],
+    'api/alumnos/exportar-pdf'    => [AlumnoController::class, 'exportarPdf'],
+    'api/alumnos/plantilla-excel' => [AlumnoController::class, 'plantillaExcel'],
+    'api/alumnos/importar-excel'  => [AlumnoController::class, 'importarExcel'],
 
     // Etapa 3: Docentes y Asignaciones
     'docentes/index'              => [DocenteController::class, 'index'],
@@ -98,9 +100,11 @@ $routes = [
     // Etapa 3: Inscripciones
     'inscripciones/index'      => [InscripcionController::class, 'index'],
     'api/inscripciones/list'   => [InscripcionController::class, 'list'],
-    'api/inscripciones/store'  => [InscripcionController::class, 'store'],
-    'api/inscripciones/update' => [InscripcionController::class, 'update'],
-    'api/inscripciones/delete' => [InscripcionController::class, 'delete'],
+    'api/inscripciones/store'                => [InscripcionController::class, 'store'],
+    'api/inscripciones/update'               => [InscripcionController::class, 'update'],
+    'api/inscripciones/delete'               => [InscripcionController::class, 'delete'],
+    'api/inscripciones/candidatos-promocion' => [InscripcionController::class, 'candidatosPromocion'],
+    'api/inscripciones/promover'             => [InscripcionController::class, 'promover'],
 
     // Etapa 4: Asistencias, Justificaciones y Excel
     'asistencias/pase-lista'          => [AsistenciaController::class, 'paseListaView'],

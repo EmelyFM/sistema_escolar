@@ -68,6 +68,24 @@ final class GrupoModel
         return $row ?: null;
     }
 
+    public function findByNumeroGradoYNombre(int $numeroGrado, string $nombreGrupo): ?array
+    {
+        $sql = "SELECT g.id_grupo, g.id_grado, g.nombre, g.activo, gr.numero_grado, gr.nombre AS grado_nombre
+                FROM grupos g
+                INNER JOIN grados gr ON gr.id_grado = g.id_grado
+                WHERE gr.numero_grado = :numero_grado
+                  AND UPPER(g.nombre) = UPPER(:nombre)
+                  AND g.activo = 1
+                LIMIT 1";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            ':numero_grado' => $numeroGrado,
+            ':nombre'       => $nombreGrupo,
+        ]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     public function existsInGrado(int $idGrado, string $nombre, ?int $excludeId = null): bool
     {
         $sql = "SELECT 1 FROM grupos WHERE id_grado = :id_grado AND UPPER(nombre) = UPPER(:nombre)";
