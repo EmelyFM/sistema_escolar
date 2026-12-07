@@ -10,59 +10,65 @@ import { NotifyService } from '../../core/services/notify.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <h4 class="fw-bold mb-0" style="color: #1B396A;">Catálogo de Materias</h4>
-      <button class="btn btn-telesec" (click)="openNew()">
-        <i class="bi bi-plus-lg me-1"></i>Nueva Materia
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h4 fw-bold mb-0" style="color: #1B396A;">Catálogo de Materias</h2>
+        <small class="text-muted">Cada materia pertenece a un grado académico específico (RN-05)</small>
+      </div>
+      <button type="button" class="btn btn-telesec" (click)="openNew()">
+        <i class="bi bi-plus-circle me-1"></i> Nueva Materia
       </button>
     </div>
 
-    <div class="row g-4">
-      <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle w-100 mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Grado</th>
+                <th>Clave</th>
+                <th>Nombre de la Materia</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.id_materia) {
                 <tr>
-                  <th>Grado</th>
-                  <th>Clave</th>
-                  <th>Nombre</th>
-                  <th>Estado</th>
-                  <th class="text-end">Acciones</th>
+                  <td>{{ item.grado_nombre }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ item.clave }}</span></td>
+                  <td>{{ item.nombre }}</td>
+                  <td>
+                    <span class="badge" [class.bg-success]="item.activo === 1" [class.bg-secondary]="item.activo !== 1">
+                      {{ item.activo === 1 ? 'Activa' : 'Inactiva' }}
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(item)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm btn-outline-danger" (click)="remove(item)"><i class="bi bi-trash"></i></button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (item of items(); track item.id_materia) {
-                  <tr>
-                    <td>{{ item.grado_nombre }}</td>
-                    <td><span class="badge bg-light text-dark border">{{ item.clave }}</span></td>
-                    <td>{{ item.nombre }}</td>
-                    <td>
-                      <span class="badge" [class.bg-success]="item.activo === 1" [class.bg-secondary]="item.activo !== 1">
-                        {{ item.activo === 1 ? 'Activa' : 'Inactiva' }}
-                      </span>
-                    </td>
-                    <td class="text-end">
-                      <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(item)"><i class="bi bi-pencil"></i></button>
-                      <button class="btn btn-sm btn-outline-danger" (click)="remove(item)"><i class="bi bi-trash"></i></button>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="5" class="text-center text-muted py-4">Sin materias registradas.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
+              } @empty {
+                <tr><td colspan="5" class="text-center text-muted py-4">Sin materias registradas.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       </div>
+    </div>
 
-      <div class="col-lg-4">
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white fw-semibold">{{ editingId() ? 'Editar Materia' : 'Registrar Materia' }}</div>
-          <div class="card-body">
-            <form [formGroup]="form" (ngSubmit)="save()">
+    @if (modalOpen()) {
+      <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5);">
+        <div class="modal-dialog">
+          <form [formGroup]="form" (ngSubmit)="save()" class="modal-content">
+            <div class="modal-header bg-light">
+              <h5 class="modal-title fw-semibold">{{ editingId() ? 'Editar Materia' : 'Nueva Materia' }}</h5>
+              <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+            </div>
+            <div class="modal-body">
               <div class="mb-3">
-                <label class="form-label">Grado Académico (RN-05)</label>
+                <label class="form-label fw-semibold">Grado Académico (RN-05)</label>
                 <select class="form-select" formControlName="id_grado">
                   <option [ngValue]="0">Selecciona...</option>
                   @for (g of grados(); track g.id_grado) {
@@ -71,28 +77,26 @@ import { NotifyService } from '../../core/services/notify.service';
                 </select>
               </div>
               <div class="mb-3">
-                <label class="form-label">Clave (ej. ESP-101)</label>
+                <label class="form-label fw-semibold">Clave (ej. ESP-101)</label>
                 <input type="text" class="form-control text-uppercase" formControlName="clave" maxlength="20" />
               </div>
               <div class="mb-3">
-                <label class="form-label">Nombre de la Materia</label>
+                <label class="form-label fw-semibold">Nombre de la Materia</label>
                 <input type="text" class="form-control" formControlName="nombre" maxlength="120" />
               </div>
-              <div class="form-check form-switch mb-3">
+              <div class="form-check form-switch">
                 <input class="form-check-input" type="checkbox" formControlName="activo" id="matActiva" />
-                <label class="form-check-label" for="matActiva">Activa</label>
+                <label class="form-check-label" for="matActiva">Materia activa</label>
               </div>
-              <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-telesec flex-grow-1">Guardar</button>
-                @if (editingId()) {
-                  <button type="button" class="btn btn-outline-secondary" (click)="openNew()">Cancelar</button>
-                }
-              </div>
-            </form>
-          </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+              <button type="submit" class="btn btn-telesec">Guardar</button>
+            </div>
+          </form>
         </div>
       </div>
-    </div>
+    }
   `,
 })
 export class MateriasComponent implements OnInit {
@@ -103,6 +107,7 @@ export class MateriasComponent implements OnInit {
   readonly items = signal<Materia[]>([]);
   readonly grados = signal<Grado[]>([]);
   readonly editingId = signal<number | null>(null);
+  readonly modalOpen = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     id_grado: [0, [Validators.required, Validators.min(1)]],
@@ -123,6 +128,7 @@ export class MateriasComponent implements OnInit {
   openNew(): void {
     this.editingId.set(null);
     this.form.reset({ id_grado: 0, clave: '', nombre: '', activo: true });
+    this.modalOpen.set(true);
   }
 
   edit(item: Materia): void {
@@ -133,6 +139,7 @@ export class MateriasComponent implements OnInit {
       nombre: item.nombre,
       activo: Number(item.activo) === 1,
     });
+    this.modalOpen.set(true);
   }
 
   save(): void {
@@ -154,7 +161,7 @@ export class MateriasComponent implements OnInit {
     req.subscribe({
       next: (res) => {
         this.notify.success(res.message);
-        this.openNew();
+        this.modalOpen.set(false);
         this.load();
       },
       error: (err) => this.notify.error(err.error?.message || 'Error al guardar materia.'),

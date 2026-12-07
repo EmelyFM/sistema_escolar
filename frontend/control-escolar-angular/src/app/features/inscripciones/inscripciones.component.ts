@@ -12,75 +12,88 @@ import { NotifyService } from '../../core/services/notify.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
   template: `
-    <h4 class="fw-bold mb-3" style="color: #1B396A;">Gestión de Inscripciones (RN-04)</h4>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h4 fw-bold mb-0" style="color: #1B396A;">Gestión de Inscripciones</h2>
+        <small class="text-muted">Un alumno solo puede estar inscrito una vez por ciclo escolar (RN-04)</small>
+      </div>
+      <button type="button" class="btn btn-telesec" (click)="openNew()">
+        <i class="bi bi-plus-circle me-1"></i> Nueva Inscripción
+      </button>
+    </div>
 
-    <div class="row g-4">
-      <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
-            <span class="fw-semibold">Inscripciones Registradas</span>
-            <div class="d-flex gap-2">
-              <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroCiclo" (ngModelChange)="load()">
-                <option [ngValue]="0">Todos los ciclos</option>
-                @for (c of ciclos(); track c.id_ciclo) {
-                  <option [ngValue]="c.id_ciclo">{{ c.nombre }}</option>
-                }
-              </select>
-              <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroGrupo" (ngModelChange)="load()">
-                <option [ngValue]="0">Todos los grupos</option>
-                @for (g of grupos(); track g.id_grupo) {
-                  <option [ngValue]="g.id_grupo">{{ g.grado_nombre }} "{{ g.nombre }}"</option>
-                }
-              </select>
-            </div>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>CURP</th>
-                  <th>Alumno</th>
-                  <th>Grupo</th>
-                  <th>Ciclo</th>
-                  <th>Estado</th>
-                  <th class="text-end">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of items(); track item.id_inscripcion) {
-                  <tr>
-                    <td class="font-monospace small">{{ item.curp }}</td>
-                    <td>{{ item.alumno_nombre }}</td>
-                    <td>{{ item.grado_nombre }} "{{ item.grupo_nombre }}"</td>
-                    <td>{{ item.ciclo_nombre }}</td>
-                    <td>
-                      <span class="badge"
-                        [class.bg-success]="item.estado === 'ACTIVA'"
-                        [class.bg-danger]="item.estado === 'BAJA'"
-                        [class.bg-warning]="item.estado === 'TRASLADO'">
-                        {{ item.estado }}
-                      </span>
-                    </td>
-                    <td class="text-end">
-                      <button class="btn btn-sm btn-outline-danger" (click)="remove(item)"><i class="bi bi-trash"></i></button>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="6" class="text-center text-muted py-4">Sin inscripciones.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="fw-semibold">Inscripciones Registradas</span>
+        <div class="d-flex gap-2">
+          <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroCiclo" (ngModelChange)="load()">
+            <option [ngValue]="0">Todos los ciclos</option>
+            @for (c of ciclos(); track c.id_ciclo) {
+              <option [ngValue]="c.id_ciclo">{{ c.nombre }}</option>
+            }
+          </select>
+          <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroGrupo" (ngModelChange)="load()">
+            <option [ngValue]="0">Todos los grupos</option>
+            @for (g of grupos(); track g.id_grupo) {
+              <option [ngValue]="g.id_grupo">{{ g.grado_nombre }} "{{ g.nombre }}"</option>
+            }
+          </select>
         </div>
       </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle w-100 mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>CURP</th>
+                <th>Alumno</th>
+                <th>Grupo</th>
+                <th>Ciclo</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.id_inscripcion) {
+                <tr>
+                  <td class="font-monospace small">{{ item.curp }}</td>
+                  <td>{{ item.alumno_nombre }}</td>
+                  <td>{{ item.grado_nombre }} "{{ item.grupo_nombre }}"</td>
+                  <td>{{ item.ciclo_nombre }}</td>
+                  <td>{{ item.fecha_inscripcion }}</td>
+                  <td>
+                    <span class="badge"
+                      [class.bg-success]="item.estado === 'ACTIVA'"
+                      [class.bg-danger]="item.estado === 'BAJA'"
+                      [class.bg-warning]="item.estado === 'TRASLADO'">
+                      {{ item.estado }}
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-danger" (click)="remove(item)"><i class="bi bi-trash"></i></button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="text-center text-muted py-4">Sin inscripciones.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
-      <div class="col-lg-4">
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white fw-semibold">Nueva Inscripción (Ciclo Activo)</div>
-          <div class="card-body">
-            <form [formGroup]="form" (ngSubmit)="save()">
+    @if (modalOpen()) {
+      <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5);">
+        <div class="modal-dialog">
+          <form [formGroup]="form" (ngSubmit)="save()" class="modal-content">
+            <div class="modal-header bg-light">
+              <h5 class="modal-title fw-semibold">Nueva Inscripción (Ciclo Activo)</h5>
+              <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+            </div>
+            <div class="modal-body">
               <div class="mb-3">
-                <label class="form-label">Alumno Activo</label>
+                <label class="form-label fw-semibold">Alumno Activo</label>
                 <select class="form-select" formControlName="id_alumno">
                   <option [ngValue]="0">Selecciona alumno...</option>
                   @for (a of alumnos(); track a.id_alumno) {
@@ -89,7 +102,7 @@ import { NotifyService } from '../../core/services/notify.service';
                 </select>
               </div>
               <div class="mb-3">
-                <label class="form-label">Grupo Destino</label>
+                <label class="form-label fw-semibold">Grupo Destino</label>
                 <select class="form-select" formControlName="id_grupo">
                   <option [ngValue]="0">Selecciona grupo...</option>
                   @for (g of grupos(); track g.id_grupo) {
@@ -97,24 +110,29 @@ import { NotifyService } from '../../core/services/notify.service';
                   }
                 </select>
               </div>
-              <div class="mb-3">
-                <label class="form-label">Fecha Inscripción</label>
-                <input type="date" class="form-control" formControlName="fecha_inscripcion" />
+              <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Fecha Inscripción</label>
+                  <input type="date" class="form-control" formControlName="fecha_inscripcion" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Estado</label>
+                  <select class="form-select" formControlName="estado">
+                    <option value="ACTIVA">ACTIVA</option>
+                    <option value="BAJA">BAJA</option>
+                    <option value="TRASLADO">TRASLADO</option>
+                  </select>
+                </div>
               </div>
-              <div class="mb-3">
-                <label class="form-label">Estado</label>
-                <select class="form-select" formControlName="estado">
-                  <option value="ACTIVA">ACTIVA</option>
-                  <option value="BAJA">BAJA</option>
-                  <option value="TRASLADO">TRASLADO</option>
-                </select>
-              </div>
-              <button type="submit" class="btn btn-telesec w-100">Inscribir Alumno</button>
-            </form>
-          </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+              <button type="submit" class="btn btn-telesec">Inscribir Alumno</button>
+            </div>
+          </form>
         </div>
       </div>
-    </div>
+    }
   `,
 })
 export class InscripcionesComponent implements OnInit {
@@ -128,6 +146,7 @@ export class InscripcionesComponent implements OnInit {
   readonly alumnos = signal<Alumno[]>([]);
   readonly grupos = signal<Grupo[]>([]);
   readonly ciclos = signal<CicloEscolar[]>([]);
+  readonly modalOpen = signal(false);
 
   filtroCiclo = 0;
   filtroGrupo = 0;
@@ -155,6 +174,16 @@ export class InscripcionesComponent implements OnInit {
       .subscribe({ next: (res) => this.items.set(res.data.items) });
   }
 
+  openNew(): void {
+    this.form.reset({
+      id_alumno: 0,
+      id_grupo: 0,
+      fecha_inscripcion: new Date().toISOString().slice(0, 10),
+      estado: 'ACTIVA',
+    });
+    this.modalOpen.set(true);
+  }
+
   save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -171,7 +200,7 @@ export class InscripcionesComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.notify.success(res.message);
-          this.form.patchValue({ id_alumno: 0 });
+          this.modalOpen.set(false);
           this.load();
         },
         error: (err) => this.notify.error(err.error?.message || 'Error al inscribir.'),

@@ -10,94 +10,98 @@ import { NotifyService } from '../../core/services/notify.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <h4 class="fw-bold mb-3" style="color: #1B396A;">Períodos de Evaluación (RN-09)</h4>
-
-    <div class="row g-4">
-      <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Ciclo</th>
-                  <th>N°</th>
-                  <th>Nombre</th>
-                  <th>Vigencia</th>
-                  <th>Estado</th>
-                  <th class="text-end">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (p of items(); track p.id_periodo) {
-                  <tr>
-                    <td>{{ p.ciclo_nombre }}</td>
-                    <td>{{ p.numero_periodo }}</td>
-                    <td class="fw-semibold">{{ p.nombre }}</td>
-                    <td class="small">
-                      @if (p.fechas_pendientes) {
-                        <span class="text-warning fw-semibold">Fechas pendientes</span>
-                      } @else {
-                        {{ p.fecha_inicio }} al {{ p.fecha_fin }}
-                      }
-                    </td>
-                    <td>
-                      @if (p.vigente_hoy) {
-                        <span class="badge bg-success">Vigente Hoy</span>
-                      } @else if (p.activo === 1) {
-                        <span class="badge bg-info text-dark">Abierto</span>
-                      } @else {
-                        <span class="badge bg-secondary">Cerrado</span>
-                      }
-                    </td>
-                    <td class="text-end">
-                      @if (p.ciclo_activo === 1) {
-                        <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(p)">
-                          <i class="bi bi-pencil"></i>
-                        </button>
-                      }
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="6" class="text-center text-muted py-4">Sin períodos.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-lg-4">
-        @if (editing()) {
-          <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white fw-semibold">Configurar Fechas: {{ editing()?.nombre }}</div>
-            <div class="card-body">
-              <form [formGroup]="form" (ngSubmit)="save()">
-                <div class="mb-3">
-                  <label class="form-label">Fecha Inicio</label>
-                  <input type="date" class="form-control" formControlName="fecha_inicio" />
-                </div>
-                <div class="mb-3">
-                  <label class="form-label">Fecha Fin</label>
-                  <input type="date" class="form-control" formControlName="fecha_fin" />
-                </div>
-                <div class="form-check form-switch mb-3">
-                  <input class="form-check-input" type="checkbox" formControlName="activo" id="perActivo" />
-                  <label class="form-check-label" for="perActivo">Período abierto</label>
-                </div>
-                <div class="d-flex gap-2">
-                  <button type="submit" class="btn btn-telesec flex-grow-1">Guardar Cambios</button>
-                  <button type="button" class="btn btn-outline-secondary" (click)="editing.set(null)">Cancelar</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        } @else {
-          <div class="alert alert-info">
-            Selecciona un período del ciclo escolar activo para configurar sus fechas de apertura y cierre.
-          </div>
-        }
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h4 fw-bold mb-0" style="color: #1B396A;">Períodos de Evaluación</h2>
+        <small class="text-muted">Configuración de fechas y apertura para captura docente (RN-09)</small>
       </div>
     </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle w-100 mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Ciclo</th>
+                <th>N°</th>
+                <th>Nombre</th>
+                <th>Vigencia</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of items(); track p.id_periodo) {
+                <tr>
+                  <td>{{ p.ciclo_nombre }}</td>
+                  <td>{{ p.numero_periodo }}</td>
+                  <td class="fw-semibold">{{ p.nombre }}</td>
+                  <td class="small">
+                    @if (p.fechas_pendientes) {
+                      <span class="text-warning fw-semibold">Fechas pendientes</span>
+                    } @else {
+                      {{ p.fecha_inicio }} al {{ p.fecha_fin }}
+                    }
+                  </td>
+                  <td>
+                    @if (p.vigente_hoy) {
+                      <span class="badge bg-success">Vigente Hoy</span>
+                    } @else if (p.activo === 1) {
+                      <span class="badge bg-info text-dark">Abierto</span>
+                    } @else {
+                      <span class="badge bg-secondary">Cerrado</span>
+                    }
+                  </td>
+                  <td class="text-end">
+                    @if (p.ciclo_activo === 1) {
+                      <button class="btn btn-sm btn-outline-primary" (click)="edit(p)">
+                        <i class="bi bi-pencil me-1"></i> Configurar
+                      </button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="text-center text-muted py-4">Sin períodos.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    @if (editing()) {
+      <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5);">
+        <div class="modal-dialog">
+          <form [formGroup]="form" (ngSubmit)="save()" class="modal-content">
+            <div class="modal-header bg-light">
+              <h5 class="modal-title fw-semibold">Configurar Fechas: {{ editing()?.nombre }}</h5>
+              <button type="button" class="btn-close" (click)="editing.set(null)"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Fecha Inicio</label>
+                  <input type="date" class="form-control" formControlName="fecha_inicio" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Fecha Fin</label>
+                  <input type="date" class="form-control" formControlName="fecha_fin" />
+                </div>
+              </div>
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" formControlName="activo" id="perActivo" />
+                <label class="form-check-label" for="perActivo">Período abierto</label>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" (click)="editing.set(null)">Cancelar</button>
+              <button type="submit" class="btn btn-telesec">Guardar Cambios</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
   `,
 })
 export class PeriodosComponent implements OnInit {

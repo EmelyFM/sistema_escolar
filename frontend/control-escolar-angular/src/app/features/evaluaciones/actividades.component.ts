@@ -12,56 +12,65 @@ import { NotifyService } from '../../core/services/notify.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <h4 class="fw-bold mb-3" style="color: #1B396A;">Actividades Académicas (RN-05, RN-09)</h4>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h4 fw-bold mb-0" style="color: #1B396A;">Actividades Académicas</h2>
+        <small class="text-muted">Solo se pueden crear o editar actividades en períodos vigentes (RN-05, RN-09)</small>
+      </div>
+      <button type="button" class="btn btn-telesec" (click)="openNew()">
+        <i class="bi bi-plus-circle me-1"></i> Nueva Actividad
+      </button>
+    </div>
 
-    <div class="row g-4">
-      <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle w-100 mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Materia</th>
+                <th>Período</th>
+                <th>Tipo</th>
+                <th>Título</th>
+                <th>Ponderación</th>
+                <th>Fecha Entrega</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of items(); track a.id_actividad) {
                 <tr>
-                  <th>Materia</th>
-                  <th>Período</th>
-                  <th>Tipo</th>
-                  <th>Título</th>
-                  <th>Pond.</th>
-                  <th>Entrega</th>
-                  <th class="text-end">Acciones</th>
+                  <td>{{ a.materia_nombre }}</td>
+                  <td>{{ a.periodo_nombre }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ a.tipo }}</span></td>
+                  <td>{{ a.titulo }}</td>
+                  <td>{{ a.ponderacion }}%</td>
+                  <td>{{ a.fecha_entrega }}</td>
+                  <td class="text-end">
+                    <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(a)"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm btn-outline-danger" (click)="remove(a)"><i class="bi bi-trash"></i></button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (a of items(); track a.id_actividad) {
-                  <tr>
-                    <td>{{ a.materia_nombre }}</td>
-                    <td>{{ a.periodo_nombre }}</td>
-                    <td><span class="badge bg-light text-dark border">{{ a.tipo }}</span></td>
-                    <td>{{ a.titulo }}</td>
-                    <td>{{ a.ponderacion }}%</td>
-                    <td>{{ a.fecha_entrega }}</td>
-                    <td class="text-end">
-                      <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(a)"><i class="bi bi-pencil"></i></button>
-                      <button class="btn btn-sm btn-outline-danger" (click)="remove(a)"><i class="bi bi-trash"></i></button>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr><td colspan="7" class="text-center text-muted py-4">Sin actividades registradas.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
+              } @empty {
+                <tr><td colspan="7" class="text-center text-muted py-4">Sin actividades registradas.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       </div>
+    </div>
 
-      <div class="col-lg-4">
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white fw-semibold">
-            {{ editingId() ? 'Editar Actividad' : 'Nueva Actividad' }}
-          </div>
-          <div class="card-body">
-            <form [formGroup]="form" (ngSubmit)="save()">
-              <div class="mb-2">
-                <label class="form-label">Materia</label>
+    @if (modalOpen()) {
+      <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5);">
+        <div class="modal-dialog">
+          <form [formGroup]="form" (ngSubmit)="save()" class="modal-content">
+            <div class="modal-header bg-light">
+              <h5 class="modal-title fw-semibold">{{ editingId() ? 'Editar Actividad' : 'Nueva Actividad Académica' }}</h5>
+              <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+            </div>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Materia</label>
                 <select class="form-select" formControlName="id_materia">
                   <option [ngValue]="0">Selecciona...</option>
                   @for (m of materias(); track m.id_materia) {
@@ -69,8 +78,8 @@ import { NotifyService } from '../../core/services/notify.service';
                   }
                 </select>
               </div>
-              <div class="mb-2">
-                <label class="form-label">Período (solo vigentes)</label>
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Período (solo vigentes)</label>
                 <select class="form-select" formControlName="id_periodo">
                   <option [ngValue]="0">Selecciona...</option>
                   @for (p of periodos(); track p.id_periodo) {
@@ -80,43 +89,41 @@ import { NotifyService } from '../../core/services/notify.service';
                   }
                 </select>
               </div>
-              <div class="mb-2">
-                <label class="form-label">Tipo</label>
-                <select class="form-select" formControlName="tipo">
-                  <option value="ACTIVIDAD">ACTIVIDAD</option>
-                  <option value="TAREA">TAREA</option>
-                  <option value="EXAMEN">EXAMEN</option>
-                </select>
-              </div>
-              <div class="mb-2">
-                <label class="form-label">Título</label>
-                <input type="text" class="form-control" formControlName="titulo" />
-              </div>
-              <div class="mb-2">
-                <label class="form-label">Descripción</label>
-                <textarea class="form-control" rows="2" formControlName="descripcion"></textarea>
-              </div>
               <div class="row g-2 mb-3">
-                <div class="col-6">
-                  <label class="form-label">Ponderación (%)</label>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Tipo</label>
+                  <select class="form-select" formControlName="tipo">
+                    <option value="ACTIVIDAD">ACTIVIDAD</option>
+                    <option value="TAREA">TAREA</option>
+                    <option value="EXAMEN">EXAMEN</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Ponderación (%)</label>
                   <input type="number" class="form-control" formControlName="ponderacion" min="0" max="100" />
                 </div>
-                <div class="col-6">
-                  <label class="form-label">Fecha Entrega</label>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Fecha Entrega</label>
                   <input type="date" class="form-control" formControlName="fecha_entrega" />
                 </div>
               </div>
-              <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-telesec flex-grow-1">Guardar</button>
-                @if (editingId()) {
-                  <button type="button" class="btn btn-outline-secondary" (click)="openNew()">Cancelar</button>
-                }
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Título</label>
+                <input type="text" class="form-control" formControlName="titulo" />
               </div>
-            </form>
-          </div>
+              <div class="mb-2">
+                <label class="form-label fw-semibold">Descripción</label>
+                <textarea class="form-control" rows="2" formControlName="descripcion"></textarea>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+              <button type="submit" class="btn btn-telesec">Guardar</button>
+            </div>
+          </form>
         </div>
       </div>
-    </div>
+    }
   `,
 })
 export class ActividadesComponent implements OnInit {
@@ -130,6 +137,7 @@ export class ActividadesComponent implements OnInit {
   readonly materias = signal<Materia[]>([]);
   readonly periodos = signal<PeriodoEvaluacion[]>([]);
   readonly editingId = signal<number | null>(null);
+  readonly modalOpen = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     id_materia: [0, [Validators.required, Validators.min(1)]],
@@ -163,6 +171,7 @@ export class ActividadesComponent implements OnInit {
       ponderacion: 20,
       fecha_entrega: new Date().toISOString().slice(0, 10),
     });
+    this.modalOpen.set(true);
   }
 
   edit(a: Actividad): void {
@@ -176,6 +185,7 @@ export class ActividadesComponent implements OnInit {
       ponderacion: Number(a.ponderacion),
       fecha_entrega: a.fecha_entrega,
     });
+    this.modalOpen.set(true);
   }
 
   save(): void {
@@ -200,7 +210,7 @@ export class ActividadesComponent implements OnInit {
     req.subscribe({
       next: (res) => {
         this.notify.success(res.message);
-        this.openNew();
+        this.modalOpen.set(false);
         this.load();
       },
       error: (err) => this.notify.error(err.error?.message || 'Error al guardar actividad.'),

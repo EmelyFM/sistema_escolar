@@ -12,140 +12,153 @@ import { NotifyService } from '../../core/services/notify.service';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule],
   template: `
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <h4 class="fw-bold mb-0" style="color: #1B396A;">Incidencias Escolares (RN-10)</h4>
-      <button class="btn btn-telesec" (click)="openNew()">
-        <i class="bi bi-plus-lg me-1"></i>Nueva Incidencia
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h4 fw-bold mb-0" style="color: #1B396A;">Incidencias Escolares</h2>
+        <small class="text-muted">Registro y seguimiento exclusivo de Dirección (RN-10)</small>
+      </div>
+      <button type="button" class="btn btn-telesec" (click)="openNew()">
+        <i class="bi bi-plus-circle me-1"></i> Nueva Incidencia
       </button>
     </div>
 
-    <div class="row g-4">
-      <div class="col-lg-7">
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white d-flex gap-2">
-            <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroModalidad" (ngModelChange)="load()">
-              <option value="">Todas las modalidades</option>
-              <option value="ALUMNO_DOCENTE">ALUMNO_DOCENTE</option>
-              <option value="ALUMNO_ALUMNO">ALUMNO_ALUMNO</option>
-            </select>
-            <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroEstado" (ngModelChange)="load()">
-              <option value="">Todos los estados</option>
-              <option value="ABIERTA">ABIERTA</option>
-              <option value="EN_SEGUIMIENTO">EN_SEGUIMIENTO</option>
-              <option value="CERRADA">CERRADA</option>
-            </select>
-          </div>
-          <div class="list-group list-group-flush">
-            @for (inc of items(); track inc.id_incidencia) {
-              <div class="list-group-item">
-                <div class="d-flex justify-content-between align-items-start">
-                  <div>
-                    <span class="badge bg-primary me-1">{{ inc.modalidad }}</span>
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white d-flex flex-wrap gap-2">
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroModalidad" (ngModelChange)="load()">
+          <option value="">Todas las modalidades</option>
+          <option value="ALUMNO_DOCENTE">ALUMNO_DOCENTE</option>
+          <option value="ALUMNO_ALUMNO">ALUMNO_ALUMNO</option>
+        </select>
+        <select class="form-select form-select-sm w-auto" [(ngModel)]="filtroEstado" (ngModelChange)="load()">
+          <option value="">Todos los estados</option>
+          <option value="ABIERTA">ABIERTA</option>
+          <option value="EN_SEGUIMIENTO">EN_SEGUIMIENTO</option>
+          <option value="CERRADA">CERRADA</option>
+        </select>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle w-100 mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Fecha</th>
+                <th>Modalidad</th>
+                <th>Descripción</th>
+                <th>Participantes</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (inc of items(); track inc.id_incidencia) {
+                <tr>
+                  <td class="text-nowrap">{{ inc.fecha }}</td>
+                  <td><span class="badge bg-primary">{{ inc.modalidad }}</span></td>
+                  <td class="small">{{ inc.descripcion }}</td>
+                  <td class="small">
+                    @for (p of inc.participantes; track $index; let last = $last) {
+                      {{ p.nombre }} ({{ p.tipo_participante }}){{ last ? '' : ', ' }}
+                    }
+                  </td>
+                  <td>
                     <span class="badge"
                       [class.bg-danger]="inc.estado === 'ABIERTA'"
                       [class.bg-warning]="inc.estado === 'EN_SEGUIMIENTO'"
                       [class.bg-success]="inc.estado === 'CERRADA'">
                       {{ inc.estado }}
                     </span>
-                    <small class="text-muted ms-2">{{ inc.fecha }}</small>
-                  </div>
-                  <div>
+                  </td>
+                  <td class="text-end text-nowrap">
                     <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(inc)"><i class="bi bi-pencil"></i></button>
                     <button class="btn btn-sm btn-outline-danger" (click)="remove(inc)"><i class="bi bi-trash"></i></button>
-                  </div>
-                </div>
-                <p class="mt-2 mb-1 small">{{ inc.descripcion }}</p>
-                <div class="small text-muted">
-                  <strong>Participantes:</strong>
-                  @for (p of inc.participantes; track $index; let last = $last) {
-                    {{ p.nombre }} ({{ p.tipo_participante }}){{ last ? '' : ', ' }}
-                  }
-                </div>
-              </div>
-            } @empty {
-              <div class="p-4 text-center text-muted">Sin incidencias registradas.</div>
-            }
-          </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="text-center text-muted py-4">Sin incidencias registradas.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       </div>
+    </div>
 
-      <div class="col-lg-5">
-        <div class="card border-0 shadow-sm">
-          <div class="card-header bg-white fw-semibold">
-            {{ editingId() ? 'Editar Incidencia' : 'Registrar Incidencia' }}
-          </div>
-          <div class="card-body">
-            <form [formGroup]="form" (ngSubmit)="save()">
-              <div class="row g-2 mb-2">
-                <div class="col-6">
-                  <label class="form-label">Modalidad</label>
-                  <select class="form-select form-select-sm" formControlName="modalidad">
+    @if (modalOpen()) {
+      <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5);">
+        <div class="modal-dialog modal-lg">
+          <form [formGroup]="form" (ngSubmit)="save()" class="modal-content">
+            <div class="modal-header bg-light">
+              <h5 class="modal-title fw-semibold">{{ editingId() ? 'Editar Incidencia' : 'Nueva Incidencia Escolar' }}</h5>
+              <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+            </div>
+            <div class="modal-body">
+              <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Modalidad</label>
+                  <select class="form-select" formControlName="modalidad">
                     <option value="ALUMNO_ALUMNO">ALUMNO_ALUMNO</option>
                     <option value="ALUMNO_DOCENTE">ALUMNO_DOCENTE</option>
                   </select>
                 </div>
-                <div class="col-6">
-                  <label class="form-label">Fecha</label>
-                  <input type="date" class="form-control form-control-sm" formControlName="fecha" />
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Fecha</label>
+                  <input type="date" class="form-control" formControlName="fecha" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Estado</label>
+                  <select class="form-select" formControlName="estado">
+                    <option value="ABIERTA">ABIERTA</option>
+                    <option value="EN_SEGUIMIENTO">EN_SEGUIMIENTO</option>
+                    <option value="CERRADA">CERRADA</option>
+                  </select>
                 </div>
               </div>
 
-              <div class="mb-2">
-                <label class="form-label">Alumnos Involucrados (Ctrl+clic para varios)</label>
-                <select multiple class="form-select form-select-sm" size="4" [(ngModel)]="selectedAlumnos" [ngModelOptions]="{standalone: true}">
-                  @for (a of alumnos(); track a.id_alumno) {
-                    <option [ngValue]="a.id_alumno">{{ a.nombre_completo }}</option>
-                  }
-                </select>
-              </div>
-
-              @if (form.controls.modalidad.value === 'ALUMNO_DOCENTE') {
-                <div class="mb-2">
-                  <label class="form-label">Docentes Involucrados</label>
-                  <select multiple class="form-select form-select-sm" size="3" [(ngModel)]="selectedDocentes" [ngModelOptions]="{standalone: true}">
-                    @for (d of docentes(); track d.id_docente) {
-                      <option [ngValue]="d.id_docente">{{ d.nombre_completo }}</option>
+              <div class="row g-2 mb-3">
+                <div [class]="form.controls.modalidad.value === 'ALUMNO_DOCENTE' ? 'col-md-6' : 'col-12'">
+                  <label class="form-label fw-semibold">Alumnos Involucrados (Ctrl+clic para varios)</label>
+                  <select multiple class="form-select" size="4" [(ngModel)]="selectedAlumnos" [ngModelOptions]="{standalone: true}">
+                    @for (a of alumnos(); track a.id_alumno) {
+                      <option [ngValue]="a.id_alumno">{{ a.nombre_completo }}</option>
                     }
                   </select>
                 </div>
-              }
-
-              <div class="mb-2">
-                <label class="form-label">Descripción</label>
-                <textarea class="form-control form-control-sm" rows="2" formControlName="descripcion"></textarea>
-              </div>
-              <div class="mb-2">
-                <label class="form-label">Acuerdos</label>
-                <textarea class="form-control form-control-sm" rows="2" formControlName="acuerdos"></textarea>
-              </div>
-              <div class="mb-2">
-                <label class="form-label">Compromisos</label>
-                <textarea class="form-control form-control-sm" rows="2" formControlName="compromisos"></textarea>
-              </div>
-              <div class="mb-2">
-                <label class="form-label">Seguimiento</label>
-                <textarea class="form-control form-control-sm" rows="2" formControlName="seguimiento"></textarea>
-              </div>
-              <div class="mb-3">
-                <label class="form-label">Estado</label>
-                <select class="form-select form-select-sm" formControlName="estado">
-                  <option value="ABIERTA">ABIERTA</option>
-                  <option value="EN_SEGUIMIENTO">EN_SEGUIMIENTO</option>
-                  <option value="CERRADA">CERRADA</option>
-                </select>
-              </div>
-
-              <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-telesec flex-grow-1">Guardar</button>
-                @if (editingId()) {
-                  <button type="button" class="btn btn-outline-secondary" (click)="openNew()">Cancelar</button>
+                @if (form.controls.modalidad.value === 'ALUMNO_DOCENTE') {
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold">Docentes Involucrados</label>
+                    <select multiple class="form-select" size="4" [(ngModel)]="selectedDocentes" [ngModelOptions]="{standalone: true}">
+                      @for (d of docentes(); track d.id_docente) {
+                        <option [ngValue]="d.id_docente">{{ d.nombre_completo }}</option>
+                      }
+                    </select>
+                  </div>
                 }
               </div>
-            </form>
-          </div>
+
+              <div class="mb-2">
+                <label class="form-label fw-semibold">Descripción</label>
+                <textarea class="form-control" rows="2" formControlName="descripcion"></textarea>
+              </div>
+              <div class="mb-2">
+                <label class="form-label fw-semibold">Acuerdos</label>
+                <textarea class="form-control" rows="2" formControlName="acuerdos"></textarea>
+              </div>
+              <div class="mb-2">
+                <label class="form-label fw-semibold">Compromisos</label>
+                <textarea class="form-control" rows="2" formControlName="compromisos"></textarea>
+              </div>
+              <div class="mb-2">
+                <label class="form-label fw-semibold">Seguimiento</label>
+                <textarea class="form-control" rows="2" formControlName="seguimiento"></textarea>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" (click)="modalOpen.set(false)">Cancelar</button>
+              <button type="submit" class="btn btn-telesec">Guardar</button>
+            </div>
+          </form>
         </div>
       </div>
-    </div>
+    }
   `,
 })
 export class IncidenciasComponent implements OnInit {
@@ -159,6 +172,7 @@ export class IncidenciasComponent implements OnInit {
   readonly alumnos = signal<Alumno[]>([]);
   readonly docentes = signal<Docente[]>([]);
   readonly editingId = signal<number | null>(null);
+  readonly modalOpen = signal(false);
 
   filtroModalidad = '';
   filtroEstado = '';
@@ -203,6 +217,7 @@ export class IncidenciasComponent implements OnInit {
       seguimiento: '',
       estado: 'ABIERTA',
     });
+    this.modalOpen.set(true);
   }
 
   edit(inc: Incidencia): void {
@@ -222,6 +237,7 @@ export class IncidenciasComponent implements OnInit {
     this.selectedDocentes = inc.participantes
       .filter((p) => p.tipo_participante === 'DOCENTE' && p.id_docente)
       .map((p) => Number(p.id_docente));
+    this.modalOpen.set(true);
   }
 
   save(): void {
@@ -249,7 +265,7 @@ export class IncidenciasComponent implements OnInit {
     req.subscribe({
       next: (res) => {
         this.notify.success(res.message);
-        this.openNew();
+        this.modalOpen.set(false);
         this.load();
       },
       error: (err) => this.notify.error(err.error?.message || 'Error al guardar incidencia.'),
