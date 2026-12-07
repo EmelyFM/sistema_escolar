@@ -42,12 +42,12 @@ import { NotifyService } from '../../core/services/notify.service';
                   <td>{{ item.fecha_fin }}</td>
                   <td>{{ item.total_inscripciones ?? 0 }}</td>
                   <td>
-                    <span class="badge" [class.bg-success]="item.activo === 1" [class.bg-secondary]="item.activo !== 1">
-                      {{ item.activo === 1 ? 'Activo' : 'Inactivo' }}
+                    <span class="badge" [class.bg-success]="+item.activo === 1" [class.bg-secondary]="+item.activo !== 1">
+                      {{ +item.activo === 1 ? 'Activo' : 'Inactivo' }}
                     </span>
                   </td>
                   <td class="text-end">
-                    @if (item.activo !== 1) {
+                    @if (+item.activo !== 1) {
                       <button class="btn btn-sm btn-outline-success me-1" title="Activar ciclo" (click)="activar(item)">
                         <i class="bi bi-check-circle"></i>
                       </button>

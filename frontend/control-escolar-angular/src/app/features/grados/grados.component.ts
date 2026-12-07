@@ -42,8 +42,8 @@ import { NotifyService } from '../../core/services/notify.service';
                   <td>{{ item.total_grupos ?? 0 }}</td>
                   <td>{{ item.total_materias ?? 0 }}</td>
                   <td>
-                    <span class="badge" [class.bg-success]="item.activo === 1" [class.bg-secondary]="item.activo !== 1">
-                      {{ item.activo === 1 ? 'Activo' : 'Inactivo' }}
+                    <span class="badge" [class.bg-success]="+item.activo === 1" [class.bg-secondary]="+item.activo !== 1">
+                      {{ +item.activo === 1 ? 'Activo' : 'Inactivo' }}
                     </span>
                   </td>
                   <td class="text-end">

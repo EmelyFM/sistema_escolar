@@ -74,8 +74,8 @@ import { NotifyService } from '../../core/services/notify.service';
                       }
                     </td>
                     <td>
-                      <span class="badge" [class.bg-success]="d.activo === 1" [class.bg-secondary]="d.activo !== 1">
-                        {{ d.activo === 1 ? 'Activo' : 'Inactivo' }}
+                      <span class="badge" [class.bg-success]="+d.activo === 1" [class.bg-secondary]="+d.activo !== 1">
+                        {{ +d.activo === 1 ? 'Activo' : 'Inactivo' }}
                       </span>
                     </td>
                     <td class="text-end">
@@ -112,12 +112,12 @@ import { NotifyService } from '../../core/services/notify.service';
                     <td>{{ a.docente_nombre }}</td>
                     <td class="fw-semibold">{{ a.grado_nombre }} "{{ a.grupo_nombre }}"</td>
                     <td>
-                      <span class="badge" [class.bg-success]="a.activo === 1" [class.bg-secondary]="a.activo !== 1">
-                        {{ a.activo === 1 ? 'Activa' : 'Inactiva' }}
+                      <span class="badge" [class.bg-success]="+a.activo === 1" [class.bg-secondary]="+a.activo !== 1">
+                        {{ +a.activo === 1 ? 'Activa' : 'Inactiva' }}
                       </span>
                     </td>
                     <td class="text-end">
-                      @if (a.activo === 1) {
+                      @if (+a.activo === 1) {
                         <button class="btn btn-sm btn-outline-warning me-1" title="Desactivar" (click)="desactivarAsig(a)">
                           <i class="bi bi-pause-circle"></i>
                         </button>
@@ -217,7 +217,7 @@ import { NotifyService } from '../../core/services/notify.service';
                 <select class="form-select" formControlName="id_docente">
                   <option [ngValue]="0">Selecciona docente...</option>
                   @for (d of docentes(); track d.id_docente) {
-                    @if (d.activo === 1) {
+                    @if (+d.activo === 1) {
                       <option [ngValue]="d.id_docente">{{ d.nombre_completo }}</option>
                     }
                   }

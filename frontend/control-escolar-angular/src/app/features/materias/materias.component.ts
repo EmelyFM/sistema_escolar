@@ -40,8 +40,8 @@ import { NotifyService } from '../../core/services/notify.service';
                   <td><span class="badge bg-light text-dark border">{{ item.clave }}</span></td>
                   <td>{{ item.nombre }}</td>
                   <td>
-                    <span class="badge" [class.bg-success]="item.activo === 1" [class.bg-secondary]="item.activo !== 1">
-                      {{ item.activo === 1 ? 'Activa' : 'Inactiva' }}
+                    <span class="badge" [class.bg-success]="+item.activo === 1" [class.bg-secondary]="+item.activo !== 1">
+                      {{ +item.activo === 1 ? 'Activa' : 'Inactiva' }}
                     </span>
                   </td>
                   <td class="text-end">

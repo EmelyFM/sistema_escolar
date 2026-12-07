@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { CatalogosService } from '../../core/services/catalogos.service';
 import { NotifyService } from '../../core/services/notify.service';
 
 @Component({
@@ -10,7 +11,7 @@ import { NotifyService } from '../../core/services/notify.service';
   imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <div class="d-flex min-vh-100">
-      <!-- Sidebar Desktop / Colapsable móvil -->
+      <!-- Sidebar -->
       <aside
         class="app-sidebar d-flex flex-column p-3"
         [class.d-none]="!sidebarOpen()"
@@ -20,8 +21,8 @@ import { NotifyService } from '../../core/services/notify.service';
           <div class="d-flex align-items-center gap-2">
             <i class="bi bi-mortarboard-fill fs-4 text-warning"></i>
             <div>
-              <div class="fw-bold lh-1">Control Escolar</div>
-              <small class="text-white-50">Telesecundaria</small>
+              <div class="fw-bold lh-1">Telesecundaria</div>
+              <small class="text-white-50">Control Escolar</small>
             </div>
           </div>
           <button class="btn btn-sm btn-outline-light d-lg-none" (click)="sidebarOpen.set(false)">
@@ -30,14 +31,21 @@ import { NotifyService } from '../../core/services/notify.service';
         </div>
 
         <nav class="nav flex-column flex-grow-1">
+          <div class="text-uppercase text-white-50 small fw-semibold mb-1 px-2">Principal</div>
           <a class="nav-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobile()">
             <i class="bi bi-speedometer2"></i> Panel Principal
           </a>
 
           @if (auth.isAdmin()) {
-            <div class="text-uppercase text-white-50 small fw-semibold mt-3 mb-1 px-2">Catálogos</div>
-            <a class="nav-link" routerLink="/ciclos" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-calendar3"></i> Ciclos Escolares
+            <div class="text-uppercase text-white-50 small fw-semibold mt-3 mb-1 px-2">Catálogos Institucionales</div>
+            <a class="nav-link" routerLink="/alumnos" routerLinkActive="active" (click)="closeMobile()">
+              <i class="bi bi-people"></i> Alumnos
+            </a>
+            <a class="nav-link" routerLink="/docentes" routerLinkActive="active" (click)="closeMobile()">
+              <i class="bi bi-person-badge"></i> Docentes y Asignaciones
+            </a>
+            <a class="nav-link" routerLink="/inscripciones" routerLinkActive="active" (click)="closeMobile()">
+              <i class="bi bi-card-checklist"></i> Inscripciones
             </a>
             <a class="nav-link" routerLink="/grados" routerLinkActive="active" (click)="closeMobile()">
               <i class="bi bi-layers"></i> Grados
@@ -48,34 +56,30 @@ import { NotifyService } from '../../core/services/notify.service';
             <a class="nav-link" routerLink="/materias" routerLinkActive="active" (click)="closeMobile()">
               <i class="bi bi-book"></i> Materias
             </a>
+            <a class="nav-link" routerLink="/ciclos" routerLinkActive="active" (click)="closeMobile()">
+              <i class="bi bi-calendar3"></i> Ciclos Escolares
+            </a>
 
-            <div class="text-uppercase text-white-50 small fw-semibold mt-3 mb-1 px-2">Escolar</div>
-            <a class="nav-link" routerLink="/alumnos" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-people"></i> Alumnos
-            </a>
-            <a class="nav-link" routerLink="/docentes" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-person-badge"></i> Docentes y Grupos
-            </a>
-            <a class="nav-link" routerLink="/inscripciones" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-card-checklist"></i> Inscripciones
-            </a>
+            <div class="text-uppercase text-white-50 small fw-semibold mt-3 mb-1 px-2">Control Académico</div>
             <a class="nav-link" routerLink="/asistencias" routerLinkActive="active" (click)="closeMobile()">
               <i class="bi bi-calendar-check"></i> Asistencias y Excel
             </a>
             <a class="nav-link" routerLink="/evaluaciones/periodos" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-calendar-range"></i> Períodos
+              <i class="bi bi-calendar-range"></i> Períodos de Evaluación
             </a>
             <a class="nav-link" routerLink="/calificaciones" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-journal-check"></i> Calificaciones
+              <i class="bi bi-journal-check"></i> Consulta Calificaciones
             </a>
+            <a class="nav-link" routerLink="/incidencias" routerLinkActive="active" (click)="closeMobile()">
+              <i class="bi bi-exclamation-triangle"></i> Incidencias Escolares
+            </a>
+
+            <div class="text-uppercase text-white-50 small fw-semibold mt-3 mb-1 px-2">Reportes</div>
             <a class="nav-link" routerLink="/reportes/boletas" routerLinkActive="active" (click)="closeMobile()">
               <i class="bi bi-file-earmark-pdf"></i> Boletas PDF
             </a>
             <a class="nav-link" routerLink="/reportes/estadisticas" routerLinkActive="active" (click)="closeMobile()">
               <i class="bi bi-bar-chart-line"></i> Estadísticas
-            </a>
-            <a class="nav-link" routerLink="/incidencias" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-exclamation-triangle"></i> Incidencias
             </a>
           }
 
@@ -91,7 +95,7 @@ import { NotifyService } from '../../core/services/notify.service';
               <i class="bi bi-calendar-check"></i> Historial Asistencias
             </a>
             <a class="nav-link" routerLink="/evaluaciones/actividades" routerLinkActive="active" (click)="closeMobile()">
-              <i class="bi bi-list-task"></i> Actividades
+              <i class="bi bi-list-task"></i> Actividades Académicas
             </a>
             <a class="nav-link" routerLink="/calificaciones" routerLinkActive="active" (click)="closeMobile()">
               <i class="bi bi-journal-check"></i> Sábana Calificaciones
@@ -101,11 +105,6 @@ import { NotifyService } from '../../core/services/notify.service';
             </a>
           }
         </nav>
-
-        <div class="pt-3 border-top border-white border-opacity-25 small text-white-50">
-          <div>{{ auth.user()?.nombre_completo }}</div>
-          <span class="badge bg-light text-dark mt-1">{{ auth.user()?.rol }}</span>
-        </div>
       </aside>
 
       <!-- Main content -->
@@ -121,13 +120,24 @@ import { NotifyService } from '../../core/services/notify.service';
           </div>
 
           <div class="d-flex align-items-center gap-3">
-            @if (auth.user()?.asignacion; as asig) {
-              <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
-                {{ asig.grado_nombre }} "{{ asig.grupo_nombre }}" · {{ asig.ciclo_nombre }}
+            @if (cicloActivoNombre()) {
+              <span class="badge bg-light text-dark border px-2 py-1">
+                <i class="bi bi-calendar3 text-primary me-1"></i>Ciclo: {{ cicloActivoNombre() }}
               </span>
             }
+            @if (auth.user()?.asignacion; as asig) {
+              <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
+                {{ asig.grado_nombre }} "{{ asig.grupo_nombre }}"
+              </span>
+            }
+            <div class="text-end d-none d-md-block lh-sm">
+              <div class="small fw-semibold">{{ auth.user()?.nombre_completo }}</div>
+              <span class="badge" style="background-color: #7A1C33;">
+                {{ auth.isAdmin() ? 'Administrador (Director)' : 'Docente Titular' }}
+              </span>
+            </div>
             <button class="btn btn-outline-danger btn-sm" (click)="onLogout()">
-              <i class="bi bi-box-arrow-right me-1"></i>Cerrar Sesión
+              <i class="bi bi-box-arrow-right me-1"></i>Cerrar sesión
             </button>
           </div>
         </header>
@@ -135,14 +145,32 @@ import { NotifyService } from '../../core/services/notify.service';
         <main class="flex-grow-1 p-3 p-md-4">
           <router-outlet />
         </main>
+
+        <footer class="bg-white border-top px-4 py-2 d-flex flex-column flex-sm-row justify-content-between align-items-center small text-muted">
+          <div><strong>Sistema de Control Escolar — Telesecundaria</strong></div>
+          <div>Angular 19 + CodeIgniter 4 API REST · 2026</div>
+        </footer>
       </div>
     </div>
   `,
 })
-export class MainLayoutComponent {
+export class MainLayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
+  private readonly catalogos = inject(CatalogosService);
   private readonly notify = inject(NotifyService);
   readonly sidebarOpen = signal(false);
+  readonly cicloActivoNombre = signal<string>('');
+
+  ngOnInit(): void {
+    this.catalogos.getCiclos().subscribe({
+      next: (res) => {
+        const activo = (res.data.items || []).find((c) => Number(c.activo) === 1);
+        if (activo) {
+          this.cicloActivoNombre.set(activo.nombre);
+        }
+      },
+    });
+  }
 
   closeMobile(): void {
     this.sidebarOpen.set(false);

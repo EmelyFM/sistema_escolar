@@ -64,8 +64,8 @@ import { triggerBlobDownload } from '../../core/utils/download.util';
                     }
                   </td>
                   <td>
-                    <span class="badge" [class.bg-success]="item.activo === 1" [class.bg-secondary]="item.activo !== 1">
-                      {{ item.activo === 1 ? 'Activo' : 'Inactivo' }}
+                    <span class="badge" [class.bg-success]="+item.activo === 1" [class.bg-secondary]="+item.activo !== 1">
+                      {{ +item.activo === 1 ? 'Activo' : 'Inactivo' }}
                     </span>
                   </td>
                   <td class="text-end">

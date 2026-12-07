@@ -38,23 +38,23 @@ import { NotifyService } from '../../core/services/notify.service';
                   <td>{{ p.numero_periodo }}</td>
                   <td class="fw-semibold">{{ p.nombre }}</td>
                   <td class="small">
-                    @if (p.fechas_pendientes) {
+                    @if (+(p.fechas_pendientes ?? 0) === 1) {
                       <span class="text-warning fw-semibold">Fechas pendientes</span>
                     } @else {
                       {{ p.fecha_inicio }} al {{ p.fecha_fin }}
                     }
                   </td>
                   <td>
-                    @if (p.vigente_hoy) {
+                    @if (+(p.vigente_hoy ?? 0) === 1) {
                       <span class="badge bg-success">Vigente Hoy</span>
-                    } @else if (p.activo === 1) {
+                    } @else if (+p.activo === 1) {
                       <span class="badge bg-info text-dark">Abierto</span>
                     } @else {
                       <span class="badge bg-secondary">Cerrado</span>
                     }
                   </td>
                   <td class="text-end">
-                    @if (p.ciclo_activo === 1) {
+                    @if (+(p.ciclo_activo ?? 0) === 1) {
                       <button class="btn btn-sm btn-outline-primary" (click)="edit(p)">
                         <i class="bi bi-pencil me-1"></i> Configurar
                       </button>
